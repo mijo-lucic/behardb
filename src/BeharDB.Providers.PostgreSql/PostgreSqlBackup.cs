@@ -69,13 +69,21 @@ internal static partial class PostgreSqlBackup
         bool isArchive = await IsArchiveAsync(request.FilePath, ct);
         try
         {
+            bool created = true;
             if (request.ReplaceDatabase)
             {
                 await PostgreSqlDatabases.RecreateAsync(profile, request.Database, progress, ct);
             }
             else
             {
-                await PostgreSqlDatabases.EnsureAsync(profile, request.Database, progress, ct);
+                created = await PostgreSqlDatabases.EnsureAsync(profile, request.Database, progress, ct);
+            }
+
+            // A backup of chosen schemas (pg_dump --schema, as DBeaver makes) creates the public schema itself.
+            // A new database already has one, empty, so it goes: the backup's takes its place, without an error.
+            if (created && await CreatesPublicSchemaAsync(tools, request.FilePath, isArchive, profile, ct))
+            {
+                await PostgreSqlDatabases.DropEmptyPublicSchemaAsync(profile, request.Database, ct);
             }
         }
         catch (InvalidOperationException ex)
@@ -122,6 +130,40 @@ internal static partial class PostgreSqlBackup
             return new RestoreResult(errors.Count, errors.FirstOrDefault());
         }
     }
+
+    /// <summary>True when the backup has a statement that creates the public schema.</summary>
+    private static async Task<bool> CreatesPublicSchemaAsync(
+        ToolSet tools, string path, bool isArchive, ConnectionProfile profile, CancellationToken ct)
+    {
+        if (isArchive)
+        {
+            // The table of contents only: quick, whatever the size of the archive.
+            var entries = new List<string>();
+            var list = await RunAsync(tools.Executable("pg_restore"), ["--list", path], profile, progress: null, ct, entries);
+            return list.ExitCode == 0 && entries.Any(IsPublicSchemaEntry);
+        }
+
+        // A SQL script defines its schemas before any data, so reading stops at the first COPY.
+        using var reader = new StreamReader(path);
+        while (await reader.ReadLineAsync(ct) is { } line)
+        {
+            if (line == "CREATE SCHEMA public;")
+            {
+                return true;
+            }
+            if (line.StartsWith("COPY ", StringComparison.Ordinal))
+            {
+                return false;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>A line of pg_restore --list for the public schema itself, for example "250; 2615 2200 SCHEMA - public pg_database_owner".</summary>
+    internal static bool IsPublicSchemaEntry(string line) => PublicSchemaEntry().IsMatch(line);
+
+    [GeneratedRegex(@"^\d+; \d+ \d+ SCHEMA - public( |$)")]
+    private static partial Regex PublicSchemaEntry();
 
     private static bool IsConnectionError(string line) =>
         line.Contains("connection to server", StringComparison.Ordinal);
@@ -309,7 +351,8 @@ internal static partial class PostgreSqlBackup
     internal sealed record RunResult(int ExitCode, IReadOnlyList<string> Lines);
 
     private static async Task<RunResult> RunAsync(
-        string executable, IEnumerable<string> args, ConnectionProfile profile, IProgress<string>? progress, CancellationToken ct)
+        string executable, IEnumerable<string> args, ConnectionProfile profile, IProgress<string>? progress, CancellationToken ct,
+        List<string>? output = null)
     {
         var info = new ProcessStartInfo(executable)
         {
@@ -342,7 +385,16 @@ internal static partial class PostgreSqlBackup
             }
             progress?.Report(e.Data);
         };
-        process.OutputDataReceived += (_, _) => { };
+        process.OutputDataReceived += (_, e) =>
+        {
+            if (output is not null && e.Data is not null)
+            {
+                lock (output)
+                {
+                    output.Add(e.Data);
+                }
+            }
+        };
 
         try
         {

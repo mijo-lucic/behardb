@@ -587,6 +587,78 @@ public class PostgreSqlBackupIntegrationTests(PostgreSqlFixture fixture)
         }
     }
 
+    [Theory]
+    [InlineData(BackupFormat.PlainSql)]
+    [InlineData(BackupFormat.Archive)]
+    public async Task Backup_of_chosen_schemas_restores_into_a_new_database_without_errors(BackupFormat format)
+    {
+        // A backup of chosen schemas, as DBeaver makes with pg_dump --schema, holds CREATE SCHEMA public,
+        // which a new database, with a public schema of its own, would refuse.
+        var provider = fixture.Provider;
+        var info = await provider.TestConnectionAsync(fixture.Profile);
+        var tools = PostgreSqlBackup.FindTools(null);
+        if (tools.Count == 0 || tools[0].Major < Version.Parse(info.Version).Major)
+        {
+            return;
+        }
+
+        string source = $"own_public_{format}".ToLowerInvariant();
+        string target = $"own_public_{format}_restored".ToLowerInvariant();
+        await using (var session = await fixture.OpenSessionAsync())
+        {
+            await session.Queries.RunAsync($"drop database if exists {source} with (force)");
+            await session.Queries.RunAsync($"drop database if exists {target} with (force)");
+            await session.Queries.RunAsync($"create database {source}");
+        }
+        var sourceProfile = fixture.Profile with { Database = source };
+        await using (var session = await provider.OpenSessionAsync(sourceProfile))
+        {
+            await session.Queries.RunAsync("create schema app; create table app.orders (id int primary key); insert into app.orders values (1)");
+            await session.Queries.RunAsync("create table public.items (id int primary key); insert into public.items values (1), (2)");
+        }
+
+        string file = Path.Combine(Path.GetTempPath(), $"behardb-{Guid.NewGuid():N}{provider.FileExtension(format)}");
+        try
+        {
+            var dump = new System.Diagnostics.ProcessStartInfo(tools[0].Executable("pg_dump")) { RedirectStandardError = true };
+            foreach (var arg in new[] { "--format", format == BackupFormat.Archive ? "custom" : "plain", "--schema", "app", "--schema", "public", "--file", file }
+                         .Concat(PostgreSqlBackup.ConnectionArgs(sourceProfile, source)))
+            {
+                dump.ArgumentList.Add(arg);
+            }
+            foreach (var (key, value) in PostgreSqlBackup.ToolEnvironment(sourceProfile))
+            {
+                dump.Environment[key] = value;
+            }
+            using (var process = System.Diagnostics.Process.Start(dump)!)
+            {
+                string stderr = await process.StandardError.ReadToEndAsync();
+                await process.WaitForExitAsync();
+                Assert.True(process.ExitCode == 0, stderr);
+            }
+            if (format == BackupFormat.PlainSql)
+            {
+                Assert.Contains("CREATE SCHEMA public;", File.ReadAllLines(file));
+            }
+
+            // Into a database that does not exist yet, and again replacing it.
+            foreach (bool replace in new[] { false, true })
+            {
+                var result = await provider.RestoreAsync(
+                    fixture.Profile, new RestoreRequest(file, target) { SkipOwnership = true, ReplaceDatabase = replace });
+                Assert.True(result.ErrorCount == 0, result.FirstError);
+            }
+
+            await using var restored = await provider.OpenSessionAsync(fixture.Profile with { Database = target });
+            var events = await restored.Queries.RunAsync("select count(*) from public.items");
+            Assert.Equal(2L, Assert.IsType<RowBatch>(events[1]).Rows[0][0]);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
     private sealed class SyncProgress(List<string> lines) : IProgress<string>
     {
         public void Report(string value)
