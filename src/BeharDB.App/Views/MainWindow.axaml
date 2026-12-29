@@ -84,6 +84,34 @@
                     </Button>
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                    <Button Classes="action icon" AutomationProperties.Name="Theme">
+                        <ToolTip.Tip>
+                            <views:ActionTip Title="Theme"
+                                             Details="Light, dark or as Windows is set, and the colour of the app." />
+                        </ToolTip.Tip>
+                        <Button.Flyout>
+                            <!-- The modes, a separator ("-" is drawn as one), then the colour schemes. -->
+                            <MenuFlyout Placement="BottomEdgeAlignedRight" ItemsSource="{Binding Appearance.Items}">
+                                <MenuFlyout.ItemContainerTheme>
+                                    <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}"
+                                                  x:DataType="vm:AppearanceItem">
+                                        <Setter Property="Header" Value="{Binding Header}" />
+                                        <Setter Property="Command" Value="{Binding SelectCommand}" />
+                                        <Setter Property="ToggleType" Value="Radio" />
+                                        <Setter Property="GroupName" Value="{Binding Group}" />
+                                        <Setter Property="IsChecked" Value="{Binding IsChecked}" />
+                                        <Setter Property="Icon">
+                                            <Template>
+                                                <Ellipse Width="12" Height="12" Fill="{Binding Swatch}"
+                                                         IsVisible="{Binding Swatch, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                            </Template>
+                                        </Setter>
+                                    </ControlTheme>
+                                </MenuFlyout.ItemContainerTheme>
+                            </MenuFlyout>
+                        </Button.Flyout>
+                        <Path Classes="icon" Data="{StaticResource IconTheme}" />
+                    </Button>
                     <Button Classes="action icon" AutomationProperties.Name="Help">
                         <ToolTip.Tip>
                             <views:ActionTip Title="Help" Details="Open keyboard shortcuts and app information." />

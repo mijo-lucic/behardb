@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using BeharDB.App.Services;
 using BeharDB.Core;
 using BeharDB.Providers.Abstractions;
+using BeharDB.Storage;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -14,9 +15,10 @@ public partial class MainViewModel : ViewModelBase
 {
     private readonly ConnectionManager _manager;
 
-    public MainViewModel(ConnectionManager manager, IAppUpdater? updater = null)
+    public MainViewModel(ConnectionManager manager, IAppUpdater? updater = null, AppearanceViewModel? appearance = null)
     {
         _manager = manager;
+        Appearance = appearance ?? new AppearanceViewModel(new InMemoryAppSettingsStore(), (_, _) => { });
         Update = new UpdateViewModel(updater ?? new NoAppUpdater())
         {
             Status = text => StatusText = text,
@@ -33,6 +35,9 @@ public partial class MainViewModel : ViewModelBase
 
     /// <summary>New versions of BeharDB: the banner and the check in the status bar.</summary>
     public UpdateViewModel Update { get; }
+
+    /// <summary>The theme menu.</summary>
+    public AppearanceViewModel Appearance { get; }
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(EditConnectionCommand))]

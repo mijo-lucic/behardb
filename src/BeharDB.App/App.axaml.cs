@@ -23,7 +23,9 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            var main = new MainViewModel(CreateConnectionManager(), CreateUpdater());
+            var appearance = new AppearanceViewModel(CreateSettingsStore(), (mode, scheme) => AppTheme.Apply(this, mode, scheme));
+            appearance.ApplySaved();
+            var main = new MainViewModel(CreateConnectionManager(), CreateUpdater(), appearance);
             desktop.MainWindow = new MainWindow { DataContext = main };
 
             // Look for a new version at start and then every few hours, while BeharDB runs.
@@ -51,6 +53,18 @@ public partial class App : Application
         catch (Exception)
         {
             return new NoAppUpdater();
+        }
+    }
+
+    private static IAppSettingsStore CreateSettingsStore()
+    {
+        try
+        {
+            return new JsonAppSettingsStore(AppPaths.EnsureDataDirectory());
+        }
+        catch (Exception)
+        {
+            return new InMemoryAppSettingsStore();
         }
     }
 
