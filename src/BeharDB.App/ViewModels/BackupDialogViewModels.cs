@@ -271,12 +271,19 @@ public sealed partial class RestoreDialogViewModel : ToolDialogViewModel
     [ObservableProperty]
     public partial string FilePath { get; set; }
 
-    /// <summary>The database to restore into. It must exist; it may differ from the connection's.</summary>
+    /// <summary>The database to restore into. It may differ from the connection's, and is created when it does not exist.</summary>
     [ObservableProperty]
     public partial string Database { get; set; }
 
     [ObservableProperty]
     public partial bool SkipOwnership { get; set; }
+
+    /// <summary>Delete the database and create it empty before restoring, so the backup replaces what is there.</summary>
+    [ObservableProperty]
+    public partial bool ReplaceDatabase { get; set; }
+
+    /// <summary>True once a restore that replaces the database has started: connections to it are then gone.</summary>
+    public bool ReplacedDatabase { get; private set; }
 
     /// <summary>Set by the view: lets the user pick a backup file, or returns null.</summary>
     public Func<Task<string?>>? PickFile { get; set; }
@@ -315,18 +322,23 @@ public sealed partial class RestoreDialogViewModel : ToolDialogViewModel
             Report("Enter the database to restore into.", isError: true);
             return;
         }
-        if (Confirm is not null && !await Confirm(
-                $"Restore {Path.GetFileName(path)} into the database \"{database}\" on {Profile.Host ?? "localhost"}? " +
-                "This adds the backup's objects and rows to that database; objects that already exist there will fail."))
+        string question = ReplaceDatabase
+            ? $"Delete the database \"{database}\" on {Profile.Host ?? "localhost"} with everything in it, create it empty " +
+              $"and restore {Path.GetFileName(path)} into it? Whoever is connected to it is disconnected. This cannot be undone."
+            : $"Restore {Path.GetFileName(path)} into the database \"{database}\" on {Profile.Host ?? "localhost"}? " +
+              "If it does not exist, it is created. Otherwise the backup's objects and rows are added to it, and objects that already exist there fail.";
+        if (Confirm is not null && !await Confirm(question))
         {
             return;
         }
 
         var request = new RestoreRequest(path, database)
         {
+            ReplaceDatabase = ReplaceDatabase,
             SkipOwnership = SkipOwnership,
             ToolsDirectory = Tools,
         };
+        ReplacedDatabase |= ReplaceDatabase;
         RestoreResult? result = null;
         bool ok = await RunAsync($"Restoring into {database}…", async (progress, ct) =>
             result = await Manager.RestoreAsync(Profile, request, progress, ct));

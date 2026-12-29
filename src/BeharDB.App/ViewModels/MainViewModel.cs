@@ -43,6 +43,10 @@ public partial class MainViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(OpenTableDataCommand))]
     [NotifyCanExecuteChangedFor(nameof(BackupCommand))]
     [NotifyCanExecuteChangedFor(nameof(RestoreCommand))]
+    [NotifyCanExecuteChangedFor(nameof(DeleteDatabaseCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CreateDatabaseCommand))]
+    [NotifyPropertyChangedFor(nameof(IsDatabaseSelected))]
+    [NotifyPropertyChangedFor(nameof(CanCreateDatabase))]
     public partial TreeNodeViewModel? SelectedNode { get; set; }
 
     [ObservableProperty]
@@ -65,6 +69,20 @@ public partial class MainViewModel : ViewModelBase
 
     private bool CanOpenQuery => ConnectionOfSelection is not null;
 
+    /// <summary>
+    /// The profile to open sessions with for a tree node: that of the database it is in, when its
+    /// connection lists every database, or else the connection's own.
+    /// </summary>
+    private ConnectionProfile? ProfileOf(TreeNodeViewModel? node)
+    {
+        if (ConnectionOf(node) is not { } connection)
+        {
+            return null;
+        }
+        var database = connection.Databases.FirstOrDefault(d => Contains(d, node!));
+        return (database ?? (SessionNodeViewModel)connection).Profile;
+    }
+
     private static bool Contains(TreeNodeViewModel root, TreeNodeViewModel node) =>
         ReferenceEquals(root, node) || root.Children.Any(child => Contains(child, node));
 
@@ -72,12 +90,13 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand(CanExecute = nameof(CanOpenQuery))]
     private void NewQuery()
     {
-        if (ConnectionOfSelection is not { } connection)
+        if (ConnectionOfSelection is not { } connection || ProfileOf(SelectedNode) is not { } profile)
         {
             return;
         }
 
-        var tab = new QueryTabViewModel($"{connection.Profile.Name} {++_tabCounter}", connection.Profile, _manager);
+        string name = connection.ShowsAllDatabases ? $"{profile.Database}" : connection.Profile.Name;
+        var tab = new QueryTabViewModel($"{name} {++_tabCounter}", profile, _manager);
         AddTab(tab);
     }
 
@@ -88,14 +107,14 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand(CanExecute = nameof(CanOpenTableData))]
     private void OpenTableData(TreeNodeViewModel? node)
     {
-        if ((node ?? SelectedNode) is not ObjectNodeViewModel { HasRows: true } table || ConnectionOf(table) is not { } connection)
+        if ((node ?? SelectedNode) is not ObjectNodeViewModel { HasRows: true } table || ProfileOf(table) is not { } profile)
         {
             return;
         }
 
         // Editing a connection replaces its profile, so a tab of the old settings does not match.
         var open = Tabs.OfType<TableDataTabViewModel>()
-            .FirstOrDefault(t => ReferenceEquals(t.Profile, connection.Profile) && t.Table == table.Node);
+            .FirstOrDefault(t => Equals(t.Profile, profile) && t.Table == table.Node);
         if (open is not null)
         {
             SelectedTab = open;
@@ -103,7 +122,7 @@ public partial class MainViewModel : ViewModelBase
             return;
         }
 
-        var tab = new TableDataTabViewModel(table.Node, connection.Profile, _manager);
+        var tab = new TableDataTabViewModel(table.Node, profile, _manager);
         AddTab(tab);
         tab.RefreshCommand.Execute(null);
     }
@@ -157,6 +176,9 @@ public partial class MainViewModel : ViewModelBase
 
     /// <summary>Set by the view: asks a yes/no question.</summary>
     public Func<string, Task<bool>>? Confirm { get; set; }
+
+    /// <summary>Set by the view: asks for a line of text with a prompt, and returns it, or null when cancelled.</summary>
+    public Func<string, Task<string?>>? AskText { get; set; }
 
     private ConnectionNodeViewModel? SelectedConnection => SelectedNode as ConnectionNodeViewModel;
 
@@ -243,12 +265,12 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand(CanExecute = nameof(CanBackup))]
     private async Task BackupAsync()
     {
-        if (ConnectionOfSelection is not { } connection || ShowBackupDialog is null)
+        if (ProfileOf(SelectedNode) is not { } profile || ShowBackupDialog is null)
         {
             return;
         }
 
-        var dialog = new BackupDialogViewModel(_manager, connection.Profile) { Confirm = Confirm };
+        var dialog = new BackupDialogViewModel(_manager, profile) { Confirm = Confirm };
         if (await ShowBackupDialog(dialog) is { } message)
         {
             StatusText = message;
@@ -259,20 +281,109 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand(CanExecute = nameof(CanBackup))]
     private async Task RestoreAsync()
     {
-        if (ConnectionOfSelection is not { } connection || ShowRestoreDialog is null)
+        if (ConnectionOfSelection is not { } connection || ProfileOf(SelectedNode) is not { } profile || ShowRestoreDialog is null)
         {
             return;
         }
 
-        var dialog = new RestoreDialogViewModel(_manager, connection.Profile) { Confirm = Confirm };
-        if (await ShowRestoreDialog(dialog) is { } message)
+        // Into the selected database by default; the connection's own profile carries the server and the password.
+        var dialog = new RestoreDialogViewModel(_manager, profile) { Confirm = Confirm };
+        string? message = await ShowRestoreDialog(dialog);
+        if (connection.IsConnected && (message is not null || dialog.ReplacedDatabase))
         {
-            StatusText = message;
-            if (connection.IsConnected)
+            if (connection.ShowsAllDatabases)
+            {
+                // List again: the database may be new, and the sessions of a replaced one are gone.
+                await connection.RefreshAsync();
+            }
+            else if (dialog.ReplacedDatabase)
+            {
+                // The database was deleted and created again, which ended the connection to it.
+                await connection.ReconnectAsync();
+            }
+            else
             {
                 await connection.RefreshAsync();
             }
         }
+        if (message is not null)
+        {
+            StatusText = message;
+        }
+    }
+
+    /// <summary>True when the selected node is in a connection that lists every database, where a new one shows.</summary>
+    public bool CanCreateDatabase => ConnectionOfSelection is { ShowsAllDatabases: true };
+
+    /// <summary>Creates an empty database on the server of the selected connection, and selects it.</summary>
+    [RelayCommand(CanExecute = nameof(CanCreateDatabase))]
+    private async Task CreateDatabaseAsync()
+    {
+        if (ConnectionOfSelection is not { ShowsAllDatabases: true } connection || AskText is null)
+        {
+            return;
+        }
+
+        string name = (await AskText($"Name of the new database on {connection.Profile.Host ?? "localhost"}:"))?.Trim() ?? "";
+        if (name.Length == 0)
+        {
+            return;
+        }
+
+        StatusText = $"Creating the database {name}…";
+        try
+        {
+            await _manager.CreateDatabaseAsync(connection.Profile, name);
+        }
+        catch (Exception ex)
+        {
+            StatusText = ex.Message;
+            return;
+        }
+
+        connection.IsExpanded = true;
+        await connection.RefreshAsync();
+        SelectedNode = connection.Databases.FirstOrDefault(d => d.Database == name) ?? (TreeNodeViewModel)connection;
+        StatusText = $"Created the database {name}.";
+    }
+
+    /// <summary>True when the selected tree node is a database of a connection that lists them all.</summary>
+    public bool IsDatabaseSelected => SelectedNode is DatabaseNodeViewModel;
+
+    /// <summary>Deletes the selected database on its server. The connection stays.</summary>
+    [RelayCommand(CanExecute = nameof(IsDatabaseSelected))]
+    private async Task DeleteDatabaseAsync()
+    {
+        if (SelectedNode is not DatabaseNodeViewModel database || ConnectionOf(database) is not { } connection)
+        {
+            return;
+        }
+
+        string name = database.Database;
+        int openTabs = Tabs.Count(t => Equals(t.Profile, database.Profile));
+        string tabs = openTabs == 0 ? "" : $" The {openTabs} tab(s) open on it stop working.";
+        if (Confirm is not null && !await Confirm(
+                $"Delete the database \"{name}\" on {connection.Profile.Host ?? "localhost"} with everything in it? " +
+                $"Whoever is connected to it is disconnected.{tabs} This cannot be undone."))
+        {
+            return;
+        }
+
+        StatusText = $"Deleting the database {name}…";
+        try
+        {
+            await database.CloseAsync();
+            await _manager.DropDatabaseAsync(connection.Profile, name);
+        }
+        catch (Exception ex)
+        {
+            StatusText = ex.Message;
+            return;
+        }
+
+        await connection.RefreshAsync();
+        SelectedNode = connection;
+        StatusText = $"Deleted the database {name}.";
     }
 
     private ConnectionNodeViewModel CreateNode(ConnectionProfile profile) =>

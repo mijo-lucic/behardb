@@ -77,6 +77,25 @@ public sealed class ConnectionManager
     public Task<RestoreResult> RestoreAsync(ConnectionProfile profile, RestoreRequest request, IProgress<string>? progress = null, CancellationToken ct = default) =>
         RequireBackup(profile).RestoreAsync(profile with { Password = GetPassword(profile) }, request, progress, ct);
 
+    /// <summary>The database administration of a profile's engine, or null when it has none.</summary>
+    public IDatabaseAdmin? GetDatabaseAdmin(ConnectionProfile profile) =>
+        Providers.Get(profile.ProviderId) as IDatabaseAdmin;
+
+    /// <summary>The databases on a saved profile's server, using its stored password.</summary>
+    public Task<IReadOnlyList<string>> ListDatabasesAsync(ConnectionProfile profile, CancellationToken ct = default) =>
+        RequireAdmin(profile).ListDatabasesAsync(profile with { Password = GetPassword(profile) }, ct);
+
+    /// <summary>Creates an empty database on a saved profile's server, using its stored password.</summary>
+    public Task CreateDatabaseAsync(ConnectionProfile profile, string database, CancellationToken ct = default) =>
+        RequireAdmin(profile).CreateDatabaseAsync(profile with { Password = GetPassword(profile) }, database, ct);
+
+    /// <summary>Deletes a database on a saved profile's server, using its stored password.</summary>
+    public Task DropDatabaseAsync(ConnectionProfile profile, string database, CancellationToken ct = default) =>
+        RequireAdmin(profile).DropDatabaseAsync(profile with { Password = GetPassword(profile) }, database, ct);
+
+    private IDatabaseAdmin RequireAdmin(ConnectionProfile profile) =>
+        GetDatabaseAdmin(profile) ?? throw new NotSupportedException($"{Providers.Get(profile.ProviderId).DisplayName} cannot list, create or delete databases.");
+
     private IBackupProvider RequireBackup(ConnectionProfile profile) =>
         GetBackupProvider(profile) ?? throw new NotSupportedException($"{Providers.Get(profile.ProviderId).DisplayName} has no backup.");
 

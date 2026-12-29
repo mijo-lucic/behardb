@@ -29,7 +29,8 @@ public abstract partial class TabViewModel : ViewModelBase, IAsyncDisposable
 
     public ConnectionProfile Profile { get; }
 
-    public string ConnectionName => Profile.Name;
+    /// <summary>The connection, and its database when the connection lists them all.</summary>
+    public string ConnectionName => Profile.ShowAllDatabases ? $"{Profile.Name} · {Profile.Database}" : Profile.Name;
 
     protected ConnectionManager Manager { get; }
 

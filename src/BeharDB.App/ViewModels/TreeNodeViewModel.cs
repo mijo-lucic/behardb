@@ -109,52 +109,149 @@ public partial class TreeNodeViewModel : ViewModelBase
     }
 }
 
-/// <summary>A saved connection. Expanding it connects and lists the top-level objects.</summary>
-public sealed partial class ConnectionNodeViewModel : TreeNodeViewModel
+/// <summary>A node that opens a session to one database when expanded and lists its top-level objects.</summary>
+public abstract partial class SessionNodeViewModel : TreeNodeViewModel
 {
-    private readonly ConnectionManager _manager;
-    private readonly Action<string> _status;
     private IDbSession? _session;
 
-    public ConnectionNodeViewModel(ConnectionProfile profile, ConnectionManager manager, Action<string> status)
-        : base(profile.Name, "DB", expandable: true)
+    protected SessionNodeViewModel(string title, string displayName, ConnectionProfile profile, ConnectionManager manager, Action<string> status)
+        : base(title, "DB", expandable: true)
     {
+        DisplayName = displayName;
         Profile = profile;
-        _manager = manager;
-        _status = status;
+        Manager = manager;
+        Status = status;
     }
 
+    /// <summary>The profile to open sessions with: for a database node, the connection's with that database.</summary>
     public ConnectionProfile Profile { get; }
 
-    public bool IsConnected => _session is not null;
+    /// <summary>The name for the status bar.</summary>
+    public string DisplayName { get; }
+
+    protected ConnectionManager Manager { get; }
+
+    protected Action<string> Status { get; }
+
+    public virtual bool IsConnected => _session is not null;
 
     protected override async Task<IReadOnlyList<TreeNodeViewModel>> LoadChildrenAsync()
     {
         if (_session is null)
         {
-            _status($"Connecting to {Profile.Name}…");
-            _session = await _manager.OpenSessionAsync(Profile);
-            _status($"Connected to {Profile.Name}.");
+            Status($"Connecting to {DisplayName}…");
+            _session = await Manager.OpenSessionAsync(Profile);
+            Status($"Connected to {DisplayName}.");
         }
 
         var metadata = _session.Metadata;
         var nodes = await metadata.GetChildrenAsync(null);
-        return nodes.Select(TreeNodeViewModel (n) => new ObjectNodeViewModel(n, metadata, _status)).ToList();
+        return nodes.Select(TreeNodeViewModel (n) => new ObjectNodeViewModel(n, metadata, Status)).ToList();
     }
 
-    protected override void OnLoadFailed(Exception ex) => _status($"{Profile.Name}: {ex.Message}");
+    protected override void OnLoadFailed(Exception ex) => Status($"{DisplayName}: {ex.Message}");
 
+    /// <summary>Closes the session and collapses the node; expanding it connects again.</summary>
     public async Task DisconnectAsync()
     {
+        bool wasConnected = IsConnected;
         IsExpanded = false;
+        await CloseAsync();
+        if (wasConnected)
+        {
+            Status($"Disconnected from {DisplayName}.");
+        }
+        ResetChildren();
+    }
+
+    /// <summary>Closes what is open, without a word in the status bar.</summary>
+    public virtual async Task CloseAsync()
+    {
         if (_session is { } session)
         {
             _session = null;
             await session.DisposeAsync();
-            _status($"Disconnected from {Profile.Name}.");
         }
-        ResetChildren();
     }
+}
+
+/// <summary>
+/// A saved connection. Expanding it connects and lists the top-level objects of its database or,
+/// when the profile asks for it, every database of the server, each opening its own session.
+/// </summary>
+public sealed partial class ConnectionNodeViewModel : SessionNodeViewModel
+{
+    private bool _listed;
+
+    public ConnectionNodeViewModel(ConnectionProfile profile, ConnectionManager manager, Action<string> status)
+        : base(profile.Name, profile.Name, profile, manager, status)
+    {
+    }
+
+    /// <summary>True when the databases of the server are listed under the connection.</summary>
+    public bool ShowsAllDatabases => Profile.ShowAllDatabases && Manager.GetDatabaseAdmin(Profile) is not null;
+
+    public override bool IsConnected => ShowsAllDatabases ? _listed : base.IsConnected;
+
+    public IEnumerable<DatabaseNodeViewModel> Databases => Children.OfType<DatabaseNodeViewModel>();
+
+    protected override async Task<IReadOnlyList<TreeNodeViewModel>> LoadChildrenAsync()
+    {
+        if (!ShowsAllDatabases)
+        {
+            return await base.LoadChildrenAsync();
+        }
+
+        // Listing again replaces the database nodes, so close the sessions of the old ones.
+        await CloseDatabasesAsync();
+        Status($"Connecting to {Profile.Name}…");
+        var names = await Manager.ListDatabasesAsync(Profile);
+        _listed = true;
+        Status($"Connected to {Profile.Name}.");
+        return names.Select(TreeNodeViewModel (name) => new DatabaseNodeViewModel(Profile with { Database = name }, Profile.Name, Manager, Status))
+            .ToList();
+    }
+
+    public override async Task CloseAsync()
+    {
+        _listed = false;
+        await CloseDatabasesAsync();
+        await base.CloseAsync();
+    }
+
+    /// <summary>Closes the session and lists the objects again: needed after its database was deleted or replaced.</summary>
+    public async Task ReconnectAsync()
+    {
+        await CloseAsync();
+        ResetChildren();
+        if (IsExpanded)
+        {
+            await EnsureLoadedAsync();
+        }
+        else
+        {
+            IsExpanded = true;
+        }
+    }
+
+    private async Task CloseDatabasesAsync()
+    {
+        foreach (var database in Databases.ToList())
+        {
+            await database.CloseAsync();
+        }
+    }
+}
+
+/// <summary>One database of a connection that lists every database of its server.</summary>
+public sealed partial class DatabaseNodeViewModel : SessionNodeViewModel
+{
+    public DatabaseNodeViewModel(ConnectionProfile profile, string connectionName, ConnectionManager manager, Action<string> status)
+        : base(profile.Database ?? "", $"{profile.Database} on {connectionName}", profile, manager, status)
+    {
+    }
+
+    public string Database => Profile.Database ?? "";
 }
 
 /// <summary>A database object such as a schema or table.</summary>

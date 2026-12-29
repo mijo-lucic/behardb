@@ -10,6 +10,12 @@ public class PostgreSqlBackupTests
     };
 
     [Theory]
+    [InlineData("micromap-dev", "postgres")]
+    [InlineData("postgres", "template1")]
+    public void Databases_are_deleted_and_created_from_another_one(string database, string maintenance) =>
+        Assert.Equal(maintenance, PostgreSqlDatabases.MaintenanceDatabase(database));
+
+    [Theory]
     [InlineData("pg_dump (PostgreSQL) 17.11", 17, "17.11")]
     [InlineData("pg_dump (PostgreSQL) 18beta1", 18, "18")]
     [InlineData("pg_dump (PostgreSQL) 9.6.24", 9, "9.6.24")]

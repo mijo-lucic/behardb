@@ -13,7 +13,7 @@
     <Grid Margin="20" RowDefinitions="*,Auto">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="14">
-                <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="8">
+                <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="8">
                     <TextBlock Grid.Row="0" Text="Database type" VerticalAlignment="Center" />
                     <ComboBox Grid.Row="0" Grid.Column="1" HorizontalAlignment="Stretch"
                               ItemsSource="{Binding Providers}" SelectedItem="{Binding SelectedProvider}">
@@ -36,11 +36,14 @@
                     <TextBlock Grid.Row="4" Text="Database" VerticalAlignment="Center" />
                     <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding Database}" />
 
-                    <TextBlock Grid.Row="5" Text="User" VerticalAlignment="Center" />
-                    <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding Username}" />
+                    <CheckBox Grid.Row="5" Grid.Column="1" IsChecked="{Binding ShowAllDatabases}" Content="Show all databases"
+                              ToolTip.Tip="Lists every database of the server under the connection, so you can open, back up, restore and delete each. The database above is the one to connect to first." />
 
-                    <TextBlock Grid.Row="6" Text="Password" VerticalAlignment="Center" />
-                    <TextBox Grid.Row="6" Grid.Column="1" Text="{Binding Password}" PasswordChar="•" />
+                    <TextBlock Grid.Row="6" Text="User" VerticalAlignment="Center" />
+                    <TextBox Grid.Row="6" Grid.Column="1" Text="{Binding Username}" />
+
+                    <TextBlock Grid.Row="7" Text="Password" VerticalAlignment="Center" />
+                    <TextBox Grid.Row="7" Grid.Column="1" Text="{Binding Password}" PasswordChar="•" />
                 </Grid>
 
                 <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" MinHeight="20"

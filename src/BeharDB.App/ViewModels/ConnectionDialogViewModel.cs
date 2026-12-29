@@ -29,6 +29,7 @@ public partial class ConnectionDialogViewModel : ViewModelBase
         Port = (existing?.Port ?? 5432).ToString();
         Database = existing?.Database ?? "postgres";
         Username = existing?.Username ?? "postgres";
+        ShowAllDatabases = existing?.ShowAllDatabases ?? false;
         Password = existing is null ? "" : manager.GetPassword(existing) ?? "";
         StatusText = "";
     }
@@ -53,6 +54,10 @@ public partial class ConnectionDialogViewModel : ViewModelBase
 
     [ObservableProperty]
     public partial string Database { get; set; }
+
+    /// <summary>List every database of the server under the connection, not only the one above.</summary>
+    [ObservableProperty]
+    public partial bool ShowAllDatabases { get; set; }
 
     [ObservableProperty]
     public partial string Username { get; set; }
@@ -102,6 +107,7 @@ public partial class ConnectionDialogViewModel : ViewModelBase
                 Host = Host.Trim(),
                 Port = port,
                 Database = string.IsNullOrWhiteSpace(Database) ? null : Database.Trim(),
+                ShowAllDatabases = ShowAllDatabases,
                 Username = string.IsNullOrWhiteSpace(Username) ? null : Username.Trim(),
                 Password = Password,
             };

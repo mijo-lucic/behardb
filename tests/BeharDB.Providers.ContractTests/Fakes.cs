@@ -7,7 +7,7 @@ namespace BeharDB.Providers.ContractTests;
 /// An in-memory provider for tests of the core and the UI. Its object tree is a
 /// dictionary from parent name ("" for the top level) to children.
 /// </summary>
-public sealed class FakeDatabaseProvider(string id = "fake") : IDatabaseProvider, IBackupProvider
+public sealed class FakeDatabaseProvider(string id = "fake") : IDatabaseProvider, IBackupProvider, IDatabaseAdmin
 {
     public string Id => id;
     public string DisplayName => "Fake";
@@ -107,6 +107,42 @@ public sealed class FakeDatabaseProvider(string id = "fake") : IDatabaseProvider
     {
         Restores.Add((profile, request));
         return FailWith is not null ? Task.FromException<RestoreResult>(FailWith) : Task.FromResult(RestoreResult);
+    }
+
+    /// <summary>The databases of the server, as listed.</summary>
+    public List<string> Databases { get; } = ["app", "postgres"];
+
+    /// <summary>The databases deleted so far, with the profile they were deleted with.</summary>
+    public List<(ConnectionProfile Profile, string Database)> Dropped { get; } = [];
+
+    public Task<IReadOnlyList<string>> ListDatabasesAsync(ConnectionProfile profile, CancellationToken ct = default) =>
+        FailWith is not null
+            ? Task.FromException<IReadOnlyList<string>>(FailWith)
+            : Task.FromResult<IReadOnlyList<string>>(Databases.Order().ToList());
+
+    public Task CreateDatabaseAsync(ConnectionProfile profile, string database, CancellationToken ct = default)
+    {
+        if (FailWith is not null)
+        {
+            return Task.FromException(FailWith);
+        }
+        if (Databases.Contains(database))
+        {
+            return Task.FromException(new InvalidOperationException($"Could not create the database {database}: database \"{database}\" already exists"));
+        }
+        Databases.Add(database);
+        return Task.CompletedTask;
+    }
+
+    public Task DropDatabaseAsync(ConnectionProfile profile, string database, CancellationToken ct = default)
+    {
+        if (FailWith is not null)
+        {
+            return Task.FromException(FailWith);
+        }
+        Dropped.Add((profile, database));
+        Databases.Remove(database);
+        return Task.CompletedTask;
     }
 
     private sealed class Session(FakeDatabaseProvider owner) : IDbSession, IMetadataReader, IQueryExecutor, ITableWriter
