@@ -135,6 +135,10 @@ public abstract partial class SessionNodeViewModel : TreeNodeViewModel
 
     public virtual bool IsConnected => _session is not null;
 
+    internal ICompletionMetadata? CompletionMetadata => _session?.Metadata as ICompletionMetadata;
+    internal event Action? CatalogChanged;
+    internal void InvalidateCatalog() => CatalogChanged?.Invoke();
+
     protected override async Task<IReadOnlyList<TreeNodeViewModel>> LoadChildrenAsync()
     {
         if (_session is null)
@@ -167,6 +171,7 @@ public abstract partial class SessionNodeViewModel : TreeNodeViewModel
     /// <summary>Closes what is open, without a word in the status bar.</summary>
     public virtual async Task CloseAsync()
     {
+        InvalidateCatalog();
         if (_session is { } session)
         {
             _session = null;

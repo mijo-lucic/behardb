@@ -15,7 +15,6 @@
         <KeyBinding Gesture="Ctrl+N" Command="{Binding NewQueryCommand}" />
         <KeyBinding Gesture="F5" Command="{Binding SelectedTab.PrimaryCommand}" />
         <KeyBinding Gesture="Ctrl+Enter" Command="{Binding SelectedTab.PrimaryCommand}" />
-        <KeyBinding Gesture="Escape" Command="{Binding SelectedTab.StopCommand}" />
         <KeyBinding Gesture="Ctrl+W" Command="{Binding SelectedTab.CloseCommand}" />
     </Window.KeyBindings>
 

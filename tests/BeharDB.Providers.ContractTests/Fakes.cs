@@ -12,7 +12,7 @@ public sealed class FakeDatabaseProvider(string id = "fake") : IDatabaseProvider
     public string Id => id;
     public string DisplayName => "Fake";
     public ProviderCapabilities Capabilities => ProviderCapabilities.Schemas;
-    public ISqlDialect Dialect { get; } = new FakeDialect();
+    public ISqlDialect Dialect { get; set; } = new FakeDialect();
 
     /// <summary>
     /// What running a statement yields. The token is cancelled when the session's
@@ -29,6 +29,19 @@ public sealed class FakeDatabaseProvider(string id = "fake") : IDatabaseProvider
     public int CancelCount { get; private set; }
 
     public Dictionary<string, IReadOnlyList<DbObjectNode>> Tree { get; } = new();
+
+    public IReadOnlyList<string> SearchPath { get; set; } = ["public"];
+    public Dictionary<(string Schema, string Table), string[]> CompletionColumns { get; } = new();
+    public List<CompletionFunction> Functions { get; } = [];
+    public int FunctionReads { get; private set; }
+    public int CatalogReads { get; private set; }
+    public Func<CancellationToken, Task>? BeforeCatalogRead { get; set; }
+
+    private async Task ReadCatalogAsync(CancellationToken ct)
+    {
+        CatalogReads++;
+        if (BeforeCatalogRead != null) await BeforeCatalogRead(ct);
+    }
 
     /// <summary>Primary key columns by table name; tables not listed have none.</summary>
     public Dictionary<string, IReadOnlyList<string>> PrimaryKeys { get; } = new();
@@ -145,7 +158,7 @@ public sealed class FakeDatabaseProvider(string id = "fake") : IDatabaseProvider
         return Task.CompletedTask;
     }
 
-    private sealed class Session(FakeDatabaseProvider owner) : IDbSession, IMetadataReader, IQueryExecutor, ITableWriter
+    private sealed class Session(FakeDatabaseProvider owner) : IDbSession, ICompletionMetadata, IQueryExecutor, ITableWriter
     {
         private CancellationTokenSource _cancel = new();
 
@@ -180,8 +193,30 @@ public sealed class FakeDatabaseProvider(string id = "fake") : IDatabaseProvider
 
         public IMetadataReader Metadata => this;
 
-        public Task<IReadOnlyList<DbObjectNode>> GetChildrenAsync(DbObjectNode? parent, CancellationToken ct = default) =>
-            Task.FromResult(owner.Tree.GetValueOrDefault(parent?.Name ?? "", []));
+        public async Task<IReadOnlyList<DbObjectNode>> GetChildrenAsync(DbObjectNode? parent, CancellationToken ct = default)
+        {
+            await owner.ReadCatalogAsync(ct);
+            return owner.Tree.GetValueOrDefault(parent?.Name ?? "", []);
+        }
+
+        public Task<IReadOnlyList<CompletionFunction>> GetCompletionFunctionsAsync(string? schema, CancellationToken ct)
+        {
+            owner.FunctionReads++;
+            return Task.FromResult<IReadOnlyList<CompletionFunction>>(owner.Functions
+                .Where(f => schema == null ? owner.SearchPath.Contains(f.Schema!) : schema == f.Schema).ToList());
+        }
+
+        public async Task<IReadOnlyList<string>> GetSearchPathAsync(CancellationToken ct)
+        {
+            await owner.ReadCatalogAsync(ct);
+            return owner.SearchPath;
+        }
+
+        public async Task<IReadOnlyList<string>> GetCompletionColumnsAsync(DbObjectNode relation, CancellationToken ct)
+        {
+            await owner.ReadCatalogAsync(ct);
+            return owner.CompletionColumns.GetValueOrDefault((relation.Schema!, relation.Name), []);
+        }
 
         public Task<IReadOnlyList<string>> GetPrimaryKeyAsync(DbObjectNode table, CancellationToken ct = default) =>
             Task.FromResult(owner.PrimaryKeys.GetValueOrDefault(table.Name, []));

@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using AvaloniaEdit.CodeCompletion;
+using BeharDB.Providers.PostgreSql;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
@@ -115,6 +117,265 @@ public class ShortcutTests
         (_window.FocusManager!.GetFocusedElement() as Visual)?.FindAncestorOfType<DataGrid>(includeSelf: true) is not null;
 
     private TextEditor Editor => _window.GetVisualDescendants().OfType<TextEditor>().Single();
+
+    private async Task OpenCompletionEditor(string sql)
+    {
+        _provider.Dialect = new PostgreSqlDialect();
+        _provider.Tree["public"] = [new(DbObjectKind.Table, "orders", "public")];
+        _provider.CompletionColumns[("public", "orders")] = ["id", "customer_id"];
+        await _main.Connections[0].EnsureLoadedAsync();
+        Press(PhysicalKey.T, Ctrl);
+        Editor.Text = sql.Replace("|", "");
+        Editor.CaretOffset = sql.IndexOf('|');
+    }
+
+    private CompletionWindow? Suggestions => _window.OpenedPopups.OfType<CompletionWindow>().SingleOrDefault();
+
+    private async Task<CompletionWindow> AwaitSuggestions()
+    {
+        for (int i = 0; i < 100 && Suggestions == null; i++) await Task.Delay(20);
+        return Assert.IsType<CompletionWindow>(Suggestions);
+    }
+
+    [Fact]
+    public Task Keywords_and_builtin_functions_work_before_connecting() => InWindow(async () =>
+    {
+        _provider.Dialect = new PostgreSqlDialect();
+        Press(PhysicalKey.T, Ctrl);
+        _window.KeyTextInput("S");
+        _window.KeyTextInput("E");
+        await AwaitSuggestions();
+        Press(PhysicalKey.Tab);
+        Assert.Equal("SELECT", Editor.Text);
+        _window.KeyTextInput(" cou");
+        Press(PhysicalKey.Space, Ctrl);
+        await AwaitSuggestions();
+        Press(PhysicalKey.Enter);
+        Assert.Equal("SELECT count()", Editor.Text);
+        Assert.Equal(Editor.Text.Length - 1, Editor.CaretOffset);
+        Press(PhysicalKey.Z, Ctrl);
+        Assert.Equal("SELECT cou", Editor.Text);
+        Assert.Equal(0, _provider.OpenCount);
+        Assert.Empty(_provider.Executed);
+    });
+
+    [Fact]
+    public Task Function_overloads_have_one_entry_and_preserve_existing_arguments() => InWindow(async () =>
+    {
+        await OpenCompletionEditor("select public.calc|ulate (id) from orders");
+        _provider.Functions.Add(new("calculate_total", "public", "calculate_total(integer) → numeric"));
+        _provider.Functions.Add(new("calculate_total", "public", "calculate_total(text) → numeric"));
+        Press(PhysicalKey.Space, Ctrl);
+        var popup = await AwaitSuggestions();
+        var item = Assert.Single(popup.CompletionList.CompletionData);
+        Assert.Contains("calculate_total(text)", Assert.IsType<string>(item.Description));
+        Press(PhysicalKey.Tab);
+        Assert.Equal("select public.calculate_total (id) from orders", Editor.Text);
+        Assert.Empty(_provider.Executed);
+    });
+
+    [Fact]
+    public Task Cte_name_is_inserted_without_a_schema_or_trailing_dot() => InWindow(async () =>
+    {
+        await OpenCompletionEditor("with \"Order Summary\" as (select id from orders) select * from or|");
+        Press(PhysicalKey.Space, Ctrl);
+        var popup = await AwaitSuggestions();
+        Assert.Equal("Order Summary", popup.CompletionList.SelectedItem.Text);
+        Press(PhysicalKey.Tab);
+        Assert.Equal("with \"Order Summary\" as (select id from orders) select * from \"Order Summary\"", Editor.Text);
+        Assert.Null(Suggestions);
+        Assert.Empty(_provider.Executed);
+    });
+
+    [Fact]
+    public Task Dot_in_nested_query_completes_the_correlated_cte_alias() => InWindow(async () =>
+    {
+        await OpenCompletionEditor("with recent as (select id as \"Order ID\" from orders) select * from recent r where exists (select 1 from orders o where o.id = r|)");
+        int reads = _provider.CatalogReads;
+        _window.KeyTextInput(".");
+        var popup = await AwaitSuggestions();
+        Assert.Equal("Order ID", Assert.Single(popup.CompletionList.CompletionData).Text);
+        Press(PhysicalKey.Enter);
+        Assert.EndsWith("where o.id = r.\"Order ID\")", Editor.Text);
+        Assert.Equal(reads, _provider.CatalogReads);
+        Assert.Empty(_provider.Executed);
+        Press(PhysicalKey.Z, Ctrl);
+        Assert.EndsWith("where o.id = r.)", Editor.Text);
+    });
+
+    [Fact]
+    public Task Completing_an_existing_schema_keeps_one_dot_and_the_table_name() => InWindow(async () =>
+    {
+        await OpenCompletionEditor("select * from pu|blic.orders");
+        Press(PhysicalKey.Space, Ctrl);
+        await AwaitSuggestions();
+        Press(PhysicalKey.Tab);
+        Assert.Equal("select * from \"public\".orders", Editor.Text);
+        await AwaitSuggestions();
+        Press(PhysicalKey.Escape);
+    });
+
+    [Fact]
+    public Task Completion_failure_does_not_change_run_state_and_can_be_retried() => InWindow(async () =>
+    {
+        await OpenCompletionEditor("select * from public.|");
+        var original = QueryTab.StatusText;
+        _provider.BeforeCatalogRead = _ => throw new InvalidOperationException("denied");
+        Press(PhysicalKey.Space, Ctrl);
+        var hint = _window.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "CompletionHint");
+        for (int i = 0; i < 100 && string.IsNullOrEmpty(hint.Text); i++) await Task.Delay(20);
+        Assert.Contains("retry", hint.Text);
+        Assert.Empty(QueryTab.Messages);
+        Assert.Equal(original, QueryTab.StatusText);
+        _provider.BeforeCatalogRead = null;
+        Press(PhysicalKey.Space, Ctrl);
+        await AwaitSuggestions();
+        Assert.True(string.IsNullOrEmpty(hint.Text));
+        Press(PhysicalKey.Escape);
+    });
+
+    [Fact]
+    public Task Typing_a_prefix_filters_and_replaces_the_entire_name() => InWindow(async () =>
+    {
+        await OpenCompletionEditor("select |st from orders");
+        _window.KeyTextInput("c");
+        _window.KeyTextInput("u");
+        await AwaitSuggestions();
+        _window.KeyTextInput("s");
+        await AwaitSuggestions();
+        Press(PhysicalKey.Enter);
+        Assert.Equal("select \"customer_id\" from orders", Editor.Text);
+    });
+
+    [Fact]
+    public Task Closing_a_tab_cancels_a_pending_completion_read() => InWindow(async () =>
+    {
+        await OpenCompletionEditor("select * from public.|");
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cancelled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _provider.BeforeCatalogRead = async ct =>
+        {
+            started.TrySetResult();
+            try { await Task.Delay(Timeout.Infinite, ct); }
+            finally { cancelled.TrySetResult(); }
+        };
+        Press(PhysicalKey.Space, Ctrl);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        Press(PhysicalKey.W, Ctrl);
+        await cancelled.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.Empty(_main.Tabs);
+        Assert.Null(Suggestions);
+        Assert.Equal(0, _provider.CancelCount);
+    });
+
+    [Fact]
+    public Task Switching_tabs_discards_a_late_result() => InWindow(async () =>
+    {
+        await OpenCompletionEditor("select * from public.|");
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _provider.BeforeCatalogRead = t => { started.TrySetResult(); return release.Task.WaitAsync(t); };
+        Press(PhysicalKey.Space, Ctrl);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        Press(PhysicalKey.T, Ctrl);
+        release.SetResult();
+        await Task.Delay(100);
+        Assert.Equal(2, _main.Tabs.Count);
+        Assert.Empty(Editor.Text);
+        Assert.Null(Suggestions);
+    });
+
+    [Theory]
+    [InlineData("light")]
+    [InlineData("dark")]
+    public Task Large_completion_popup_renders_in_both_themes(string theme) => InWindow(async () =>
+    {
+        _window.RequestedThemeVariant = theme == "light" ? Avalonia.Styling.ThemeVariant.Light : Avalonia.Styling.ThemeVariant.Dark;
+        await OpenCompletionEditor("select * from public.|");
+        _provider.Tree["public"] = Enumerable.Range(0, 10_000)
+            .Select(i => new DbObjectNode(DbObjectKind.Table, $"orders_{i:D5}", "public")).ToArray();
+        var output = Path.Combine(AppContext.BaseDirectory, "screenshots");
+        Directory.CreateDirectory(output);
+        foreach (string pass in new[] { "cold", "warm" })
+        {
+            var timer = System.Diagnostics.Stopwatch.StartNew();
+            Press(PhysicalKey.Space, Ctrl);
+            while (Suggestions == null && timer.Elapsed < TimeSpan.FromSeconds(3)) await Task.Delay(1);
+            var popup = Assert.IsType<CompletionWindow>(Suggestions);
+            Dispatcher.UIThread.RunJobs();
+            timer.Stop();
+            File.WriteAllText(Path.Combine(output, $"completion-{theme}-{pass}.txt"), timer.Elapsed.ToString());
+            Assert.Equal(100, popup.CompletionList.CompletionData.Count);
+            var child = popup.Child!;
+            Assert.True(child.Bounds.Width > 100 && child.Bounds.Height > 100, child.Bounds.ToString());
+            using var frame = new Avalonia.Media.Imaging.RenderTargetBitmap(PixelSize.FromSize(child.Bounds.Size, 1));
+            frame.Render(child);
+            frame.Save(Path.Combine(output, $"completion-{theme}.png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+            Press(PhysicalKey.Escape);
+        }
+    });
+
+    [Fact]
+    public Task Complete_schema_then_table_without_running_and_undo_table_as_one_edit() => InWindow(async () =>
+    {
+        await OpenCompletionEditor("select * from pu|");
+        Press(PhysicalKey.Space, Ctrl);
+        await AwaitSuggestions();
+        Press(PhysicalKey.Tab);
+        Assert.Equal("select * from \"public\".", Editor.Text);
+        await AwaitSuggestions();
+        Press(PhysicalKey.Enter);
+        Assert.Equal("select * from \"public\".\"orders\"", Editor.Text);
+        Assert.Equal(Editor.Text, QueryTab.SqlText);
+        Press(PhysicalKey.Z, Ctrl);
+        Assert.Equal("select * from \"public\".", Editor.Text);
+        Assert.Empty(_provider.Executed);
+        Assert.Equal(1, _provider.OpenCount);
+    });
+
+    [Fact]
+    public Task Dot_opens_alias_columns_and_arrows_select_the_next_item() => InWindow(async () =>
+    {
+        await OpenCompletionEditor("select o| from orders o");
+        _window.KeyTextInput(".");
+        var popup = await AwaitSuggestions();
+        Assert.Equal(["customer_id", "id"], popup.CompletionList.CompletionData.Select(d => d.Text));
+        Press(PhysicalKey.ArrowDown);
+        Press(PhysicalKey.Tab);
+        Assert.Equal("select o.\"id\" from orders o", Editor.Text);
+    });
+
+    [Theory]
+    [InlineData(PhysicalKey.Enter, Ctrl)]
+    [InlineData(PhysicalKey.F5, RawInputModifiers.None)]
+    public Task Run_dismisses_completion_without_inserting(PhysicalKey key, RawInputModifiers modifiers) => InWindow(async () =>
+    {
+        await OpenCompletionEditor("select * from public.or|");
+        Press(PhysicalKey.Space, Ctrl);
+        await AwaitSuggestions();
+        Press(key, modifiers);
+        await QueryTab.RunCommand.ExecutionTask!;
+        Assert.Equal(["select * from public.or"], _provider.Executed);
+        Assert.Null(Suggestions);
+    });
+
+    [Fact]
+    public Task Escape_dismisses_completion_before_cancelling_the_query() => InWindow(async () =>
+    {
+        var started = new TaskCompletionSource();
+        _provider.Execute = (_, cancel) => Sleep(started, cancel);
+        await OpenCompletionEditor("select * from public.or|");
+        Press(PhysicalKey.F5);
+        await started.Task;
+        Press(PhysicalKey.Space, Ctrl);
+        await AwaitSuggestions();
+        Press(PhysicalKey.Escape);
+        Assert.Null(Suggestions);
+        Assert.Equal(0, _provider.CancelCount);
+        Press(PhysicalKey.Escape);
+        await QueryTab.RunCommand.ExecutionTask!.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(1, _provider.CancelCount);
+    });
 
     [Theory]
     [InlineData(PhysicalKey.T)]

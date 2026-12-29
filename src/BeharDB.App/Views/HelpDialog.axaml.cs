@@ -28,6 +28,8 @@ public partial class HelpDialog : Window
         new("Delete the selected rows", "Delete (in edit mode)"),
         new("Save changed rows", "Ctrl+S"),
         new("Run query or selection", "F5 or Ctrl+Enter"),
+        new("Show SQL suggestions", "Ctrl+Space in a query"),
+        new("Accept or dismiss suggestion", "Tab or Enter to accept, Esc to dismiss"),
         new("Cancel query or loading", "Esc"),
         new("Close tab", "Ctrl+W"),
         new("Test connection", "Ctrl+T (in the connection dialog)"),

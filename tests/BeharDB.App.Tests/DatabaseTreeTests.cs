@@ -78,6 +78,27 @@ public sealed class DatabaseTreeTests : IDisposable
     }
 
     [Fact]
+    public async Task Completion_borrows_only_the_selected_databases_session()
+    {
+        _provider.Dialect = new BeharDB.Providers.PostgreSql.PostgreSqlDialect();
+        var (main, connection) = Create();
+        var db = await ExpandAsync(connection, "postgres");
+        main.SelectedNode = db.Children[0];
+        main.NewQueryCommand.Execute(null);
+        var tab = Assert.IsType<QueryTabViewModel>(main.SelectedTab);
+        var service = Assert.IsType<SqlCompletionService>(tab.GetCompletionService());
+        Assert.True(service.HasCatalog);
+        main.SelectedNode = await ExpandAsync(connection, "app");
+        await main.RefreshCommand.ExecuteAsync(null);
+        Assert.Same(service, tab.GetCompletionService());
+        await db.DisconnectAsync();
+        Assert.False(tab.GetCompletionService()!.HasCatalog);
+        await db.EnsureLoadedAsync();
+        Assert.True(tab.GetCompletionService()!.HasCatalog);
+        Assert.Empty(_provider.Executed);
+    }
+
+    [Fact]
     public async Task Queries_and_tables_open_on_the_database_they_are_in()
     {
         var (main, connection) = Create();

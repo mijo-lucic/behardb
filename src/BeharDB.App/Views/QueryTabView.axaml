@@ -26,6 +26,7 @@
                 <Path Classes="icon" Data="{StaticResource IconStop}" />
             </Button>
             <TextBlock Text="{Binding ConnectionName}" VerticalAlignment="Center" Foreground="{DynamicResource BeharTextMutedBrush}" Margin="8,0,0,0" />
+            <TextBlock Name="CompletionHint" VerticalAlignment="Center" Foreground="{DynamicResource BeharTextMutedBrush}" />
         </StackPanel>
 
         <ae:TextEditor Grid.Row="1" Name="Editor"
