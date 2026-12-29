@@ -48,6 +48,76 @@ export const colors = {
   'info': ['#2F6593', '#8FB8DD', 'Neutral notices and server messages. Text-safe on the three surfaces.'],
 };
 
+// Colour schemes the user can choose in the app. Each gives the semantic tokens of the interface (surfaces,
+// text, borders, accent) in its own hue, for both themes; the brand scale, the status colours and the mark stay
+// as above. fluent: the accent given to Fluent for its controls (in dark theme Fluent lightens it, so it gets a
+// mid shade) and the window ground. Behar is the default and takes the semantic tokens above unchanged.
+const semanticNames = ['surface-app', 'surface-panel', 'surface-raised', 'border', 'border-strong', 'text', 'text-muted',
+  'accent', 'accent-hover', 'on-accent', 'accent-subtle'];
+// name: [light, dark]
+const scheme = (name, tokens, fluent) => ({ name, tokens, fluent });
+export const schemes = {
+  behar: scheme('Behar', Object.fromEntries(semanticNames.map(n => [n, colors[n].slice(0, 2)])),
+    { light: '#A93859', dark: '#C4476A' }),
+  ocean: scheme('Ocean', {
+    'surface-app': ['#F6F8FB', '#14181E'],
+    'surface-panel': ['#ECF0F5', '#1A1F26'],
+    'surface-raised': ['#FFFFFF', '#232A33'],
+    'border': ['#D6DEE8', '#333C47'],
+    'border-strong': ['#7D8A99', '#77838F'],
+    'text': ['#18202A', '#E9EEF4'],
+    'text-muted': ['#4F5B69', '#A6B1BD'],
+    'accent': ['#2459A6', '#7FB0EE'],
+    'accent-hover': ['#1D4A8C', '#9CC2F3'],
+    'on-accent': ['#FFFFFF', '#10161D'],
+    'accent-subtle': ['#DCE8F8', '#1F3550'],
+  }, { light: '#2459A6', dark: '#3A78C9' }),
+  rose: scheme('Rose', {
+    'surface-app': ['#FCF7F7', '#1C1617'],
+    'surface-panel': ['#F6ECED', '#241C1E'],
+    'surface-raised': ['#FFFFFF', '#2F2528'],
+    'border': ['#EAD6D8', '#42353A'],
+    'border-strong': ['#93797D', '#8A787D'],
+    'text': ['#221A1B', '#F5ECEE'],
+    'text-muted': ['#645054', '#B9A6AB'],
+    'accent': ['#B3263D', '#F48A98'],
+    'accent-hover': ['#962033', '#F7A5B0'],
+    'on-accent': ['#FFFFFF', '#201416'],
+    'accent-subtle': ['#FBDDE1', '#4F2329'],
+  }, { light: '#B3263D', dark: '#D53A4F' }),
+  forest: scheme('Forest', {
+    'surface-app': ['#F6F9F6', '#141A16'],
+    'surface-panel': ['#EBF1EC', '#1A211C'],
+    'surface-raised': ['#FFFFFF', '#232C25'],
+    'border': ['#D3DFD5', '#334036'],
+    'border-strong': ['#788B7C', '#758579'],
+    'text': ['#18211A', '#E8F0EA'],
+    'text-muted': ['#4E5D51', '#A5B4A9'],
+    'accent': ['#2E7046', '#7CC795'],
+    'accent-hover': ['#255C39', '#98D5AC'],
+    'on-accent': ['#FFFFFF', '#0F1A13'],
+    'accent-subtle': ['#D9EDDF', '#1F3A28'],
+  }, { light: '#2E7046', dark: '#3F9460' }),
+  slate: scheme('Slate', {
+    'surface-app': ['#F7F7F8', '#161718'],
+    'surface-panel': ['#EDEEF0', '#1C1D20'],
+    'surface-raised': ['#FFFFFF', '#26272B'],
+    'border': ['#D9DBDF', '#37393E'],
+    'border-strong': ['#80848C', '#7D8088'],
+    'text': ['#1B1C1F', '#ECEDEF'],
+    'text-muted': ['#55585F', '#AAADB3'],
+    'accent': ['#4A5568', '#B3BBC8'],
+    'accent-hover': ['#3C4555', '#C7CDD7'],
+    'on-accent': ['#FFFFFF', '#16181B'],
+    'accent-subtle': ['#E2E5EA', '#343941'],
+  }, { light: '#4A5568', dark: '#6B7688' }),
+};
+// The full token table of a scheme: its semantic tokens over the shared ones.
+const schemeColors = id => ({
+  ...colors,
+  ...Object.fromEntries(Object.entries(schemes[id].tokens).map(([n, [light, dark]]) => [n, [light, dark, colors[n][2]]])),
+});
+
 const lum = hex => {
   const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
     .map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
@@ -67,12 +137,15 @@ const pairs = [
 ];
 
 let failures = 0;
-for (const [theme, index] of [['light', 0], ['dark', 1]]) {
-  for (const [fg, bg, min] of pairs) {
-    const ratio = contrast(colors[fg][index], colors[bg][index]);
-    if (ratio < min) {
-      failures++;
-      console.log(`FAIL ${theme} ${fg} on ${bg}: ${ratio.toFixed(2)} < ${min}`);
+for (const id of Object.keys(schemes)) {
+  const table = schemeColors(id);
+  for (const [theme, index] of [['light', 0], ['dark', 1]]) {
+    for (const [fg, bg, min] of pairs) {
+      const ratio = contrast(table[fg][index], table[bg][index]);
+      if (ratio < min) {
+        failures++;
+        console.log(`FAIL ${id} ${theme} ${fg} on ${bg}: ${ratio.toFixed(2)} < ${min}`);
+      }
     }
   }
 }
@@ -87,7 +160,7 @@ for (const [fg, bg, min, why] of [
   const ratio = contrast(fg, bg);
   if (ratio < min) { failures++; console.log(`FAIL ${why}: ${ratio.toFixed(2)} < ${min}`); }
 }
-console.log(failures ? `${failures} contrast failures` : `all ${pairs.length * 2 + 5} contrast checks pass`);
+console.log(failures ? `${failures} contrast failures` : `all ${pairs.length * 2 * Object.keys(schemes).length + 5} contrast checks pass`);
 
 const tokens = {
   name: 'BeharDB',
@@ -147,24 +220,51 @@ const mark = (petal, accent, centre) => [
   '        </DrawingGroup>',
   '      </DrawingImage>',
 ].join('\n');
-const themeDictionary = (key, index, markXaml) => [
+const themeDictionary = (table, key, index, markXaml) => [
   `    <ResourceDictionary x:Key="${key}">`,
-  ...Object.entries(colors).map(([name, value]) =>
+  ...Object.entries(table).map(([name, value]) =>
     `      <SolidColorBrush x:Key="Behar${pascal(name)}Brush" Color="${value[index]}" />`),
   markXaml,
   '    </ResourceDictionary>',
 ].join('\n');
-const axaml = `<ResourceDictionary xmlns="https://github.com/avaloniaui"
+const colorsDir = join(here, '..', 'src', 'BeharDB.App', 'Themes', 'Colors');
+mkdirSync(colorsDir, { recursive: true });
+for (const [id, { name }] of Object.entries(schemes)) {
+  const table = schemeColors(id);
+  const axaml = `<ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <!-- Generated by design/palette.mjs. Do not edit by hand: change the palette there and run it. -->
+  <!-- Colour scheme ${name}: a brush per token for both themes, and the mark. -->
   <ResourceDictionary.ThemeDictionaries>
-${themeDictionary('Light', 0, mark('#1B171A', '#C4476A', '#E3B95C'))}
-${themeDictionary('Dark', 1, mark('#F3ECEE', '#E88BA6', '#E3B95C'))}
+${themeDictionary(table, 'Light', 0, mark('#1B171A', '#C4476A', '#E3B95C'))}
+${themeDictionary(table, 'Dark', 1, mark('#F3ECEE', '#E88BA6', '#E3B95C'))}
   </ResourceDictionary.ThemeDictionaries>
 </ResourceDictionary>
 `;
-const themeFile = join(here, '..', 'src', 'BeharDB.App', 'Themes', 'BeharColors.axaml');
-mkdirSync(dirname(themeFile), { recursive: true });
-writeFileSync(themeFile, axaml);
+  writeFileSync(join(colorsDir, `${pascal(id)}.axaml`), axaml);
+}
+
+// The list of schemes for the app: the swatch shown in the menu (the mid accent), and the accent and window
+// ground given to Fluent in each theme.
+const csharp = `// <auto-generated>Generated by design/palette.mjs. Do not edit by hand: change the palette there and run it.</auto-generated>
+using System.Collections.Generic;
+using Avalonia.Media;
+
+namespace BeharDB.App.Services;
+
+public static partial class ColorSchemes
+{
+    /// <summary>Every colour scheme, the default first.</summary>
+    public static IReadOnlyList<ColorScheme> All { get; } =
+    [
+${Object.entries(schemes).map(([id, { name, tokens, fluent }]) => [
+  `        new("${id}", "${name}", Color.Parse("${fluent.dark}"),`,
+  `            Light: new(Color.Parse("${fluent.light}"), Color.Parse("${tokens['surface-app'][0]}")),`,
+  `            Dark: new(Color.Parse("${fluent.dark}"), Color.Parse("${tokens['surface-app'][1]}"))),`,
+].join('\n')).join('\n')}
+    ];
+}
+`;
+writeFileSync(join(here, '..', 'src', 'BeharDB.App', 'Services', 'ColorSchemes.g.cs'), csharp);
 
 process.exitCode = failures ? 1 : 0;

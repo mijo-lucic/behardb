@@ -18,6 +18,8 @@
   <StreamGeometry x:Key="IconViewData">M2,2.75 H14 V13.25 H2 Z M2,6.25 H14 M2,9.75 H14 M6.25,6.25 V13.25</StreamGeometry>
   <!-- Angle brackets with a slash -->
   <StreamGeometry x:Key="IconSql">M4.75,4.5 L1.75,8 L4.75,11.5 M11.25,4.5 L14.25,8 L11.25,11.5 M9.25,3 L6.75,13</StreamGeometry>
+  <!-- Painter's palette with three dabs of paint -->
+  <StreamGeometry x:Key="IconTheme">M8,2 A6,6 0 1 0 8,14 C9,14 9.5,13.3 9.5,12.5 C9.5,11.6 10.1,11 11,11 H12 A2,2 0 0 0 14,9 V8 A6,6 0 0 0 8,2 Z M5,8.25 V8.35 M6,5 V5.1 M9.5,4.5 V4.6</StreamGeometry>
   <!-- Question mark in a circle -->
   <StreamGeometry x:Key="IconHelp">M14,8 A6,6 0 1 1 2,8 A6,6 0 1 1 14,8 M6.25,6.5 A1.75,1.75 0 1 1 8.9,8 C8.3,8.35 8,8.6 8,9.25 M8,11.2 V11.3</StreamGeometry>
   <!-- Play triangle -->
