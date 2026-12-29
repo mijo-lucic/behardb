@@ -67,6 +67,21 @@ internal static partial class PostgreSqlBackup
         // Newer tools read older backups, so the newest found is the best choice.
         var tools = ChooseTools(request.ToolsDirectory, serverMajor: 0);
         bool isArchive = await IsArchiveAsync(request.FilePath, ct);
+        try
+        {
+            if (request.ReplaceDatabase)
+            {
+                await PostgreSqlDatabases.RecreateAsync(profile, request.Database, progress, ct);
+            }
+            else
+            {
+                await PostgreSqlDatabases.EnsureAsync(profile, request.Database, progress, ct);
+            }
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new BackupException(ex.Message);
+        }
 
         if (isArchive)
         {

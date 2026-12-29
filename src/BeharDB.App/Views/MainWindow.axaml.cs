@@ -50,6 +50,7 @@ public partial class MainWindow : Window
             vm.ShowRestoreDialog = dialogVm =>
                 ShowFittedDialogAsync<string?>(new RestoreDialog { DataContext = dialogVm });
             vm.Confirm = ConfirmAsync;
+            vm.AskText = AskTextAsync;
             vm.FocusSelectedTab = FocusSelectedTab;
         }
     }
@@ -155,5 +156,45 @@ public partial class MainWindow : Window
         };
 
         return ShowFittedDialogAsync<bool>(dialog);
+    }
+
+    private Task<string?> AskTextAsync(string prompt)
+    {
+        var dialog = new Window
+        {
+            Title = "BeharDB",
+            Width = 400,
+            SizeToContent = SizeToContent.Height,
+            CanResize = false,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+        };
+
+        var text = new TextBox();
+        var ok = new Button { Content = "OK", Classes = { "accent" }, IsDefault = true };
+        var cancel = new Button { Content = "Cancel", IsCancel = true };
+        ok.Click += (_, _) => dialog.Close(text.Text);
+        cancel.Click += (_, _) => dialog.Close(null);
+        dialog.Opened += (_, _) => text.Focus();
+
+        dialog.Content = new StackPanel
+        {
+            Margin = new Thickness(20),
+            Spacing = 12,
+            Children =
+            {
+                new TextBlock { Text = prompt, TextWrapping = TextWrapping.Wrap },
+                text,
+                new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    HorizontalAlignment = HorizontalAlignment.Right,
+                    Spacing = 8,
+                    Margin = new Thickness(0, 4, 0, 0),
+                    Children = { ok, cancel },
+                },
+            },
+        };
+
+        return ShowFittedDialogAsync<string?>(dialog);
     }
 }

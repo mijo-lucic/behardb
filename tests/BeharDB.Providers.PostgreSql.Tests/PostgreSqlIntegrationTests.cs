@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using BeharDB.Providers.Abstractions;
 using Npgsql;
 
@@ -512,6 +512,79 @@ public class PostgreSqlBackupIntegrationTests(PostgreSqlFixture fixture)
 
         Assert.Contains("pg_dump", ex.Message);
         Assert.False(File.Exists(file));
+    }
+
+    [Fact]
+    public async Task Databases_are_created_listed_and_deleted_even_while_in_use()
+    {
+        var provider = fixture.Provider;
+        string name = "Delete me";
+        await using (var session = await fixture.OpenSessionAsync())
+        {
+            await session.Queries.RunAsync("drop database if exists \"Delete me\" with (force)");
+        }
+        await provider.CreateDatabaseAsync(fixture.Profile, name);
+        Assert.Contains(name, await provider.ListDatabasesAsync(fixture.Profile));
+        var exists = await Assert.ThrowsAsync<InvalidOperationException>(() => provider.CreateDatabaseAsync(fixture.Profile, name));
+        Assert.Contains("already exists", exists.Message);
+
+        await using var user = await provider.OpenSessionAsync(fixture.Profile with { Database = name });
+        await provider.DropDatabaseAsync(fixture.Profile, name);
+
+        var after = await provider.ListDatabasesAsync(fixture.Profile);
+        Assert.DoesNotContain(name, after);
+        Assert.Contains(fixture.Profile.Database, after);
+        // With the connection's own database gone, the others are still listed.
+        Assert.Contains("postgres", await provider.ListDatabasesAsync(fixture.Profile with { Database = name }));
+    }
+
+    [Fact]
+    public async Task Restore_creates_a_missing_database_and_can_replace_one()
+    {
+        var provider = fixture.Provider;
+        var info = await provider.TestConnectionAsync(fixture.Profile);
+        var tools = PostgreSqlBackup.FindTools(null);
+        if (tools.Count == 0 || tools[0].Major < Version.Parse(info.Version).Major)
+        {
+            return;
+        }
+
+        const string target = "replaced";
+        await using (var session = await fixture.OpenSessionAsync())
+        {
+            await session.Queries.RunAsync("drop table if exists kept; create table kept (id int); insert into kept values (1)");
+            await session.Queries.RunAsync($"drop database if exists {target} with (force)");
+        }
+
+        string file = Path.Combine(Path.GetTempPath(), $"behardb-{Guid.NewGuid():N}.backup");
+        try
+        {
+            await provider.BackupAsync(fixture.Profile, new BackupRequest(file, BackupFormat.Archive) { SkipOwnership = true });
+
+            // Into a database that does not exist: it is created.
+            var first = await provider.RestoreAsync(fixture.Profile, new RestoreRequest(file, target) { SkipOwnership = true });
+            Assert.True(first.ErrorCount == 0, first.FirstError);
+
+            // Something added afterwards goes when the database is replaced, even with someone connected.
+            await using (var other = await provider.OpenSessionAsync(fixture.Profile with { Database = target }))
+            {
+                await other.Queries.RunAsync("create table added (id int)");
+                var lines = new List<string>();
+                var second = await provider.RestoreAsync(
+                    fixture.Profile, new RestoreRequest(file, target) { SkipOwnership = true, ReplaceDatabase = true }, new SyncProgress(lines));
+                Assert.True(second.ErrorCount == 0, second.FirstError);
+                Assert.Contains($"Deleting the database {target}…", lines);
+            }
+
+            await using var restored = await provider.OpenSessionAsync(fixture.Profile with { Database = target });
+            var events = await restored.Queries.RunAsync(
+                "select count(*) from information_schema.tables where table_name in ('kept', 'added')");
+            Assert.Equal(1L, Assert.IsType<RowBatch>(events[1]).Rows[0][0]);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
     }
 
     private sealed class SyncProgress(List<string> lines) : IProgress<string>

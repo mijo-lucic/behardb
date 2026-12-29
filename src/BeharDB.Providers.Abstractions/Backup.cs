@@ -46,9 +46,16 @@ public sealed record BackupRequest(string FilePath, BackupFormat Format)
 }
 
 /// <param name="FilePath">The backup to restore; its format is read from the file.</param>
-/// <param name="Database">The database to restore into, on the profile's server. It must exist.</param>
+/// <param name="Database">The database to restore into, on the profile's server. It is created when it does not exist.</param>
 public sealed record RestoreRequest(string FilePath, string Database)
 {
+    /// <summary>
+    /// Delete the database with everything in it, if it exists, and create it empty before restoring,
+    /// so the backup is restored as it was rather than on top of what is there. Whoever is connected
+    /// to it is disconnected.
+    /// </summary>
+    public bool ReplaceDatabase { get; init; }
+
     /// <summary>Leave out object owners and privileges. Has no effect on a SQL script, which has them written in.</summary>
     public bool SkipOwnership { get; init; }
 

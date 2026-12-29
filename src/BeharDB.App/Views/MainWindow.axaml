@@ -141,6 +141,9 @@
                     <ContextMenu>
                         <MenuItem Header="Backup…" Command="{Binding BackupCommand}" />
                         <MenuItem Header="Restore…" Command="{Binding RestoreCommand}" />
+                        <Separator IsVisible="{Binding CanCreateDatabase}" />
+                        <MenuItem Header="Create database…" Command="{Binding CreateDatabaseCommand}" IsVisible="{Binding CanCreateDatabase}" />
+                        <MenuItem Header="Delete database…" Command="{Binding DeleteDatabaseCommand}" IsVisible="{Binding IsDatabaseSelected}" />
                     </ContextMenu>
                 </TreeView.ContextMenu>
                 <!-- Only while the tree has focus: Delete must keep editing text elsewhere, and F5 there runs the query. -->

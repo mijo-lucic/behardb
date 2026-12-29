@@ -118,6 +118,22 @@ public class RenderTests(AvaloniaTestSession avalonia)
             Save(updatedWindow, $"main-update-{theme}.png");
             updatedWindow.Close();
 
+            // 3c. A connection that lists every database of its server.
+            var allManager = new ConnectionManager(new ProviderRegistry([provider]), new InMemoryProfileStore(), new InMemorySecretStore());
+            allManager.Save(new ConnectionProfile { Name = "Local", ProviderId = "fake", Database = "app", ShowAllDatabases = true });
+            var all = new MainViewModel(allManager);
+            var local = (ConnectionNodeViewModel)all.Connections[0];
+            local.IsExpanded = true;
+            await local.EnsureLoadedAsync();
+            var app = local.Databases.First();
+            app.IsExpanded = true;
+            await app.EnsureLoadedAsync();
+            all.SelectedNode = app;
+            var allWindow = new MainWindow { DataContext = all };
+            allWindow.Show();
+            Save(allWindow, $"main-databases-{theme}.png");
+            allWindow.Close();
+
             // 4. Connection dialog with an error message.
             var dialogViewModel = new ConnectionDialogViewModel(manager) { Name = "Orders (dev)", Port = "abc" };
             dialogViewModel.SaveCommand.Execute(null);
