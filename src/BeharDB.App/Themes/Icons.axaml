@@ -1,0 +1,42 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Action icons: outlines on a 16 x 16 grid, drawn by the Path.icon style with a 1.5px stroke. -->
+
+  <!-- Database cylinder with a plus -->
+  <StreamGeometry x:Key="IconNewConnection">M2,3.75 A4.5,1.75 0 1 1 11,3.75 A4.5,1.75 0 1 1 2,3.75 M2,3.75 V12 C2,13 4,13.75 6.5,13.75 M11,3.75 V7 M2,7.9 C2,8.9 4,9.6 6.5,9.6 M12,9.5 V14.5 M9.5,12 H14.5</StreamGeometry>
+  <!-- Pencil -->
+  <StreamGeometry x:Key="IconEdit">M2.5,13.5 L3.25,10.25 L10.75,2.75 A1.4,1.4 0 0 1 12.75,2.75 L13.25,3.25 A1.4,1.4 0 0 1 13.25,5.25 L5.75,12.75 Z M9.25,4.25 L11.75,6.75</StreamGeometry>
+  <!-- Bin -->
+  <StreamGeometry x:Key="IconDelete">M2.5,4.25 H13.5 M6,4.25 V2.25 H10 V4.25 M3.75,4.25 L4.5,13.75 H11.5 L12.25,4.25 M6.75,7 V11 M9.25,7 V11</StreamGeometry>
+  <!-- Plug with a stroke through it -->
+  <StreamGeometry x:Key="IconDisconnect">M6,1.75 V4.5 M10,1.75 V4.5 M6.5,4.75 H12 V7.5 C12,8.4 11.7,9.2 11.2,9.8 M9.4,11 C9,11.2 8.5,11.25 8,11.25 C5.8,11.25 4,9.6 4,7.5 V5 M8,11.25 V14.25 M2,2 L14,14</StreamGeometry>
+  <!-- Circular arrow -->
+  <StreamGeometry x:Key="IconRefresh">M13.5,8 A5.5,5.5 0 1 1 11.7,3.9 L13.5,5.5 M13.5,2.25 V5.5 H10.25</StreamGeometry>
+  <!-- Page with a plus -->
+  <StreamGeometry x:Key="IconNewQuery">M7,14 H3.5 V2 H9 L12.5,5.5 V7.5 M9,2 V5.5 H12.5 M12,9.5 V14.5 M9.5,12 H14.5</StreamGeometry>
+  <!-- Table grid -->
+  <StreamGeometry x:Key="IconViewData">M2,2.75 H14 V13.25 H2 Z M2,6.25 H14 M2,9.75 H14 M6.25,6.25 V13.25</StreamGeometry>
+  <!-- Angle brackets with a slash -->
+  <StreamGeometry x:Key="IconSql">M4.75,4.5 L1.75,8 L4.75,11.5 M11.25,4.5 L14.25,8 L11.25,11.5 M9.25,3 L6.75,13</StreamGeometry>
+  <!-- Question mark in a circle -->
+  <StreamGeometry x:Key="IconHelp">M14,8 A6,6 0 1 1 2,8 A6,6 0 1 1 14,8 M6.25,6.5 A1.75,1.75 0 1 1 8.9,8 C8.3,8.35 8,8.6 8,9.25 M8,11.2 V11.3</StreamGeometry>
+  <!-- Play triangle -->
+  <StreamGeometry x:Key="IconRun">M4.5,2.75 L12.75,8 L4.5,13.25 Z</StreamGeometry>
+  <!-- Stop square -->
+  <StreamGeometry x:Key="IconStop">M3.75,3.75 H12.25 V12.25 H3.75 Z</StreamGeometry>
+  <StreamGeometry x:Key="IconPrevious">M10,3 L5,8 L10,13</StreamGeometry>
+  <StreamGeometry x:Key="IconNext">M6,3 L11,8 L6,13</StreamGeometry>
+  <!-- Funnel -->
+  <StreamGeometry x:Key="IconFilter">M2,3 H14 L9.5,8.5 V13.5 L6.5,12 V8.5 Z</StreamGeometry>
+  <!-- Funnel with a cross -->
+  <StreamGeometry x:Key="IconClearFilter">M13.5,6 V3 H2 L6.5,8.5 V12 L8,12.75 M10,9.5 L14,13.5 M14,9.5 L10,13.5</StreamGeometry>
+  <!-- Floppy disk -->
+  <StreamGeometry x:Key="IconSave">M2.5,2.5 H11 L13.5,5 V13.5 H2.5 Z M5,2.5 V6 H10 V2.5 M4.75,13.5 V9 H11.25 V13.5</StreamGeometry>
+  <!-- Arrow turning back -->
+  <StreamGeometry x:Key="IconDiscard">M5.5,2.5 L2.5,5.5 L5.5,8.5 M2.5,5.5 H9.5 A4,4 0 0 1 9.5,13.5 H5</StreamGeometry>
+  <!-- Rows with a plus -->
+  <StreamGeometry x:Key="IconAddRow">M14,7 V2.75 H2 V13.25 H7.5 M2,6.25 H14 M2,9.75 H7.5 M12,9.5 V14.5 M9.5,12 H14.5</StreamGeometry>
+  <!-- Empty set -->
+  <StreamGeometry x:Key="IconSetNull">M12.5,8 A4.5,4.5 0 1 1 3.5,8 A4.5,4.5 0 1 1 12.5,8 M3,13 L13,3</StreamGeometry>
+  <StreamGeometry x:Key="IconClose">M4.75,4.75 L11.25,11.25 M11.25,4.75 L4.75,11.25</StreamGeometry>
+</ResourceDictionary>

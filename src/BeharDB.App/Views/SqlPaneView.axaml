@@ -1,0 +1,31 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:BeharDB.App.ViewModels"
+             xmlns:views="using:BeharDB.App.Views"
+             xmlns:ae="using:AvaloniaEdit"
+             x:Class="BeharDB.App.Views.SqlPaneView"
+             x:DataType="vm:TableDataTabViewModel">
+
+    <Grid RowDefinitions="*,Auto" Margin="6,0,6,2">
+        <Border BorderBrush="{DynamicResource BeharBorderBrush}" BorderThickness="1">
+            <ae:TextEditor Name="Editor" AutomationProperties.Name="SQL"
+                           FontFamily="Cascadia Code,Consolas,monospace" FontSize="13"
+                           ShowLineNumbers="True" Padding="4"
+                           Background="{DynamicResource BeharSurfaceRaisedBrush}" Foreground="{DynamicResource BeharTextBrush}"
+                           HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" />
+        </Border>
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
+            <TextBlock Text="Runs when you stop typing, or with F5, in a read-only transaction. Queries only."
+                       FontSize="12" VerticalAlignment="Center" Margin="2,0,0,0"
+                       Foreground="{DynamicResource BeharTextMutedBrush}" TextTrimming="CharacterEllipsis" />
+            <Button Grid.Column="1" Classes="action icon" Command="{Binding ResetSqlCommand}" AutomationProperties.Name="Reset SQL">
+                <ToolTip.Tip>
+                    <views:ActionTip Title="Reset SQL"
+                                     Details="Gives up your SQL and shows the rows of the table again." />
+                </ToolTip.Tip>
+                <Path Classes="icon" Data="{StaticResource IconDiscard}" />
+            </Button>
+        </Grid>
+    </Grid>
+
+</UserControl>

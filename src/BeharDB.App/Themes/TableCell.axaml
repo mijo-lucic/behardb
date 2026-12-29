@@ -1,0 +1,38 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:BeharDB.App.Views">
+    <!-- Cells of an editable table. The Border is a tint behind the text; later styles win. -->
+
+    <Style Selector="views|TableCell > TextBlock">
+        <Setter Property="Margin" Value="12,0" />
+    </Style>
+    <!-- Italic, so that NULL and DEFAULT cannot be taken for text. -->
+    <Style Selector="views|TableCell.null > TextBlock">
+        <Setter Property="FontStyle" Value="Italic" />
+        <Setter Property="Opacity" Value="0.65" />
+    </Style>
+    <Style Selector="views|TableCell > Border">
+        <Setter Property="Opacity" Value="0.22" />
+    </Style>
+    <Style Selector="views|TableCell.added > Border">
+        <Setter Property="Background" Value="{DynamicResource BeharSuccessBrush}" />
+    </Style>
+    <Style Selector="views|TableCell.edited > Border">
+        <Setter Property="Background" Value="{DynamicResource BeharWarningBrush}" />
+    </Style>
+    <!-- The tint is hard to see on a selected row. -->
+    <Style Selector="views|TableCell.edited > TextBlock">
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="views|TableCell.added.edited > Border">
+        <Setter Property="Background" Value="{DynamicResource BeharSuccessBrush}" />
+        <Setter Property="Opacity" Value="0.4" />
+    </Style>
+    <Style Selector="views|TableCell.deleted > TextBlock">
+        <Setter Property="Opacity" Value="0.65" />
+    </Style>
+    <Style Selector="views|TableCell.failed > Border">
+        <Setter Property="Background" Value="{DynamicResource BeharDangerBrush}" />
+        <Setter Property="Opacity" Value="0.35" />
+    </Style>
+</Styles>

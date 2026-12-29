@@ -1,0 +1,176 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:BeharDB.App.ViewModels"
+        xmlns:views="using:BeharDB.App.Views"
+        x:Class="BeharDB.App.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Icon="/Assets/behardb.ico"
+        Width="1100" Height="700" MinWidth="640" MinHeight="400"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource BeharSurfaceAppBrush}"
+        Title="BeharDB">
+
+    <!-- Main toolbar shortcuts are the HotKey of each button. These have no button in this view, or are a second key. -->
+    <Window.KeyBindings>
+        <KeyBinding Gesture="Ctrl+N" Command="{Binding NewQueryCommand}" />
+        <KeyBinding Gesture="F5" Command="{Binding SelectedTab.PrimaryCommand}" />
+        <KeyBinding Gesture="Ctrl+Enter" Command="{Binding SelectedTab.PrimaryCommand}" />
+        <KeyBinding Gesture="Escape" Command="{Binding SelectedTab.StopCommand}" />
+        <KeyBinding Gesture="Ctrl+W" Command="{Binding SelectedTab.CloseCommand}" />
+    </Window.KeyBindings>
+
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Padding="8"
+                Background="{DynamicResource BeharSurfacePanelBrush}"
+                BorderBrush="{DynamicResource BeharBorderBrush}" BorderThickness="0,0,0,1">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <Image Source="{DynamicResource BeharMarkImage}" Width="22" Height="22" Margin="4,0,8,0" />
+                <Button Classes="action icon" Command="{Binding NewConnectionCommand}" HotKey="Ctrl+Shift+N" AutomationProperties.Name="New connection">
+                    <ToolTip.Tip>
+                        <views:ActionTip Title="New connection" Keys="Ctrl+Shift+N"
+                                         Details="Saves the address and login of a database." />
+                    </ToolTip.Tip>
+                    <Path Classes="icon" Data="{StaticResource IconNewConnection}" />
+                </Button>
+                <Button Classes="action icon" Command="{Binding EditConnectionCommand}" HotKey="F4" AutomationProperties.Name="Edit connection">
+                    <ToolTip.Tip>
+                        <views:ActionTip Title="Edit connection" Keys="F4"
+                                         Details="Changes the connection selected in the tree. Saving disconnects it." />
+                    </ToolTip.Tip>
+                    <Path Classes="icon" Data="{StaticResource IconEdit}" />
+                </Button>
+                <Button Classes="action icon" Command="{Binding DeleteConnectionCommand}" AutomationProperties.Name="Delete connection">
+                    <ToolTip.Tip>
+                        <views:ActionTip Title="Delete connection" Keys="Delete, in the tree"
+                                         Details="Removes the connection selected in the tree. The database itself is not affected." />
+                    </ToolTip.Tip>
+                    <Path Classes="icon" Data="{StaticResource IconDelete}" />
+                </Button>
+                <Button Classes="action icon" Command="{Binding DisconnectCommand}" HotKey="Ctrl+Shift+D" AutomationProperties.Name="Disconnect">
+                    <ToolTip.Tip>
+                        <views:ActionTip Title="Disconnect" Keys="Ctrl+Shift+D"
+                                         Details="Closes the tree&apos;s session of the selected connection. Open tabs keep their own." />
+                    </ToolTip.Tip>
+                    <Path Classes="icon" Data="{StaticResource IconDisconnect}" />
+                </Button>
+                <Button Classes="action icon" Command="{Binding RefreshCommand}" HotKey="Ctrl+R" AutomationProperties.Name="Refresh">
+                    <ToolTip.Tip>
+                        <views:ActionTip Title="Refresh" Keys="Ctrl+R, or F5 in the tree"
+                                         Details="Reads the objects under the selected tree node again." />
+                    </ToolTip.Tip>
+                    <Path Classes="icon" Data="{StaticResource IconRefresh}" />
+                </Button>
+                <Border Classes="separator" />
+                <Button Classes="action" Command="{Binding NewQueryCommand}" HotKey="Ctrl+T">
+                    <ToolTip.Tip>
+                        <views:ActionTip Title="New query" Keys="Ctrl+T or Ctrl+N"
+                                         Details="Opens a SQL editor on the selected connection." />
+                    </ToolTip.Tip>
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Path Classes="icon" Data="{StaticResource IconNewQuery}" />
+                        <TextBlock Text="New query" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <Button Classes="action" Command="{Binding OpenTableDataCommand}">
+                    <ToolTip.Tip>
+                        <views:ActionTip Title="View data" Keys="Enter or double-click, in the tree"
+                                         Details="Shows the rows of the table or view selected in the tree." />
+                    </ToolTip.Tip>
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Path Classes="icon" Data="{StaticResource IconViewData}" />
+                        <TextBlock Text="View data" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <Border Classes="separator" />
+                <Button Classes="action icon" Click="OnHelpClick" HotKey="F1" AutomationProperties.Name="Help">
+                    <ToolTip.Tip>
+                        <views:ActionTip Title="Help" Keys="F1"
+                                         Details="Lists the keyboard shortcuts." />
+                    </ToolTip.Tip>
+                    <Path Classes="icon" Data="{StaticResource IconHelp}" />
+                </Button>
+            </StackPanel>
+        </Border>
+
+        <Border DockPanel.Dock="Bottom" Padding="10,5"
+                Background="{DynamicResource BeharSurfacePanelBrush}"
+                BorderBrush="{DynamicResource BeharBorderBrush}" BorderThickness="0,1,0,0">
+            <TextBlock Text="{Binding StatusText}" FontSize="12" TextTrimming="CharacterEllipsis"
+                       Foreground="{DynamicResource BeharTextMutedBrush}" />
+        </Border>
+
+        <Grid ColumnDefinitions="320,1,*">
+            <TreeView Grid.Column="0"
+                      Background="{DynamicResource BeharSurfacePanelBrush}"
+                      ItemsSource="{Binding Connections}"
+                      SelectedItem="{Binding SelectedNode}"
+                      DoubleTapped="OnTreeDoubleTapped">
+                <!-- Only while the tree has focus: Delete must keep editing text elsewhere, and F5 there runs the query. -->
+                <TreeView.KeyBindings>
+                    <KeyBinding Gesture="Delete" Command="{Binding DeleteConnectionCommand}" />
+                    <KeyBinding Gesture="F5" Command="{Binding RefreshCommand}" />
+                    <!-- Not executable on schemas and connections, where Enter keeps expanding the node. -->
+                    <KeyBinding Gesture="Enter" Command="{Binding OpenTableDataCommand}" />
+                </TreeView.KeyBindings>
+                <TreeView.Styles>
+                    <Style Selector="TreeViewItem" x:DataType="vm:TreeNodeViewModel">
+                        <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+                    </Style>
+                </TreeView.Styles>
+                <TreeView.ItemTemplate>
+                    <TreeDataTemplate x:DataType="vm:TreeNodeViewModel" ItemsSource="{Binding Children}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <TextBlock Text="{Binding Badge}" Width="22" FontSize="11" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource BeharTextMutedBrush}" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </TreeDataTemplate>
+                </TreeView.ItemTemplate>
+            </TreeView>
+
+            <GridSplitter Grid.Column="1" ResizeDirection="Columns"
+                          Background="{DynamicResource BeharBorderBrush}" />
+
+            <StackPanel Grid.Column="2" Spacing="16" Margin="24" MaxWidth="420"
+                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                        IsVisible="{Binding HasNoTabs}">
+                <Image Source="{DynamicResource BeharMarkImage}" Width="88" Height="88" />
+                <TextBlock Text="BeharDB" FontSize="28" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                <TextBlock TextWrapping="Wrap" TextAlignment="Center"
+                           Foreground="{DynamicResource BeharTextMutedBrush}"
+                           Text="Select a connection or one of its objects, then choose New query (Ctrl+T) to open a SQL editor. Double-click a table or view to see its rows." />
+            </StackPanel>
+
+            <TabControl Grid.Column="2" Padding="0"
+                        ItemsSource="{Binding Tabs}" SelectedItem="{Binding SelectedTab}"
+                        IsVisible="{Binding !HasNoTabs}">
+                <TabControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:TabViewModel">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <TextBlock Text="{Binding Title}" FontSize="13" VerticalAlignment="Center" />
+                            <TextBlock Text="●" FontSize="9" VerticalAlignment="Center" IsVisible="{Binding HasUnsavedChanges}"
+                                       Foreground="{DynamicResource BeharWarningBrush}" AutomationProperties.Name="Unsaved changes" />
+                            <Button Classes="action icon small" Command="{Binding CloseCommand}" AutomationProperties.Name="Close tab">
+                                <ToolTip.Tip>
+                                    <views:ActionTip Title="Close tab" Keys="Ctrl+W, for the current tab"
+                                                     Details="Stops a running query and closes the session of this tab. Asks first if there are unsaved changes." />
+                                </ToolTip.Tip>
+                                <Path Classes="icon" Data="{StaticResource IconClose}" />
+                            </Button>
+                        </StackPanel>
+                    </DataTemplate>
+                </TabControl.ItemTemplate>
+                <!-- The content of a tab is chosen by its type. -->
+                <TabControl.DataTemplates>
+                    <DataTemplate DataType="vm:QueryTabViewModel">
+                        <views:QueryTabView />
+                    </DataTemplate>
+                    <DataTemplate DataType="vm:TableDataTabViewModel">
+                        <views:TableDataTabView />
+                    </DataTemplate>
+                </TabControl.DataTemplates>
+            </TabControl>
+        </Grid>
+    </DockPanel>
+
+</Window>

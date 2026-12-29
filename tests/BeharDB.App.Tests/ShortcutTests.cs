@@ -1,0 +1,503 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using AvaloniaEdit;
+using BeharDB.App.ViewModels;
+using BeharDB.App.Views;
+using BeharDB.Core;
+using BeharDB.Providers.Abstractions;
+using BeharDB.Providers.ContractTests;
+
+namespace BeharDB.App.Tests;
+
+/// <summary>Presses real keys in an offscreen main window.</summary>
+[Collection("Avalonia")] // one Avalonia application at a time
+public class ShortcutTests
+{
+    private const RawInputModifiers Ctrl = RawInputModifiers.Control;
+    private const RawInputModifiers CtrlShift = RawInputModifiers.Control | RawInputModifiers.Shift;
+
+    private readonly FakeDatabaseProvider _provider = new();
+    private readonly ConnectionManager _manager;
+    private MainViewModel _main = null!;
+    private MainWindow _window = null!;
+
+    public ShortcutTests()
+    {
+        _provider.Tree[""] = [new DbObjectNode(DbObjectKind.Schema, "public", HasChildren: true)];
+        _manager = new ConnectionManager(new ProviderRegistry([_provider]), new InMemoryProfileStore(), new InMemorySecretStore());
+        _manager.Save(new ConnectionProfile { Name = "dev", ProviderId = "fake" });
+    }
+
+    private async Task InWindow(Func<Task> test)
+    {
+        using var session = HeadlessUnitTestSession.StartNew(typeof(RenderTests));
+        await session.Dispatch(async () =>
+        {
+            _main = new MainViewModel(_manager);
+            _window = new MainWindow { DataContext = _main };
+            _window.Show();
+            _main.SelectedNode = _main.Connections[0];
+            Dispatcher.UIThread.RunJobs();
+            await test();
+            _window.Close();
+            return true; // makes Dispatch wait for the async body, so its failures are reported
+        }, CancellationToken.None);
+    }
+
+    private void Press(PhysicalKey key, RawInputModifiers modifiers = RawInputModifiers.None)
+    {
+        _window.KeyPressQwerty(key, modifiers);
+        _window.KeyReleaseQwerty(key, modifiers);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private void FocusTree()
+    {
+        _window.GetVisualDescendants().OfType<TreeViewItem>().First().Focus();
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private QueryTabViewModel QueryTab => Assert.IsType<QueryTabViewModel>(_main.SelectedTab);
+
+    private TableDataTabViewModel TableTab => Assert.IsType<TableDataTabViewModel>(_main.SelectedTab);
+
+    /// <summary>Expands the tree down to the table "orders" and returns its row.</summary>
+    private async Task<TreeViewItem> ShowOrdersTable()
+    {
+        _provider.Tree["public"] = [new DbObjectNode(DbObjectKind.Table, "orders", "public")];
+        _provider.PrimaryKeys["orders"] = ["id"];
+        _provider.Execute = (statement, _) => FakeTable.Page(statement, 1200);
+        TreeNodeViewModel node = _main.Connections[0];
+        while (node.Title != "orders")
+        {
+            node.IsExpanded = true;
+            await node.EnsureLoadedAsync();
+            Dispatcher.UIThread.RunJobs();
+            node = node.Children[0];
+        }
+        return Row("orders");
+    }
+
+    private TreeViewItem Row(string title) =>
+        _window.GetVisualDescendants().OfType<TreeViewItem>().Single(i => i.DataContext is TreeNodeViewModel n && n.Title == title);
+
+    private void DoubleClick(Point point)
+    {
+        for (int i = 0; i < 2; i++)
+        {
+            _window.MouseDown(point, MouseButton.Left);
+            _window.MouseUp(point, MouseButton.Left);
+        }
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>The title text of a tree row, in window coordinates.</summary>
+    private Point TitleOf(TreeViewItem row)
+    {
+        var text = row.GetVisualDescendants().OfType<TextBlock>().First(t => t.Text == ((TreeNodeViewModel)row.DataContext!).Title);
+        return text.TranslatePoint(new Point(4, text.Bounds.Height / 2), _window)!.Value;
+    }
+
+    private async Task LoadingDone()
+    {
+        await (TableTab.RefreshCommand.ExecutionTask ?? Task.CompletedTask);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private bool FocusIsInTheGrid =>
+        (_window.FocusManager!.GetFocusedElement() as Visual)?.FindAncestorOfType<DataGrid>(includeSelf: true) is not null;
+
+    private TextEditor Editor => _window.GetVisualDescendants().OfType<TextEditor>().Single();
+
+    [Theory]
+    [InlineData(PhysicalKey.T)]
+    [InlineData(PhysicalKey.N)]
+    public Task New_query_opens_one_tab_and_focuses_its_editor(PhysicalKey key) => InWindow(() =>
+    {
+        FocusTree();
+
+        Press(key, Ctrl);
+
+        Assert.Single(_main.Tabs);
+        Assert.True(Editor.TextArea.IsFocused);
+        return Task.CompletedTask;
+    });
+
+    [Theory]
+    [InlineData(PhysicalKey.F5, RawInputModifiers.None)]
+    [InlineData(PhysicalKey.Enter, Ctrl)]
+    public Task Run_works_from_the_editor_and_leaves_the_text_alone(PhysicalKey key, RawInputModifiers modifiers) => InWindow(async () =>
+    {
+        Press(PhysicalKey.T, Ctrl);
+        Editor.Text = "select 1";
+
+        Press(key, modifiers);
+        await (QueryTab.RunCommand.ExecutionTask ?? Task.CompletedTask);
+
+        Assert.Equal(["select 1"], _provider.Executed);
+        Assert.Equal("select 1", Editor.Text);
+    });
+
+    [Fact]
+    public Task F5_in_the_tree_refreshes_and_does_not_run_the_query() => InWindow(async () =>
+    {
+        Press(PhysicalKey.T, Ctrl);
+        Editor.Text = "delete from t";
+        FocusTree();
+
+        Press(PhysicalKey.F5);
+        await (_main.RefreshCommand.ExecutionTask ?? Task.CompletedTask);
+
+        Assert.Empty(_provider.Executed);
+        Assert.Equal("public", Assert.Single(_main.Connections[0].Children).Title);
+    });
+
+    [Fact]
+    public Task Escape_cancels_from_the_tree_and_ctrl_enter_adds_no_line_while_running() => InWindow(async () =>
+    {
+        var started = new TaskCompletionSource();
+        _provider.Execute = (_, cancel) => Sleep(started, cancel);
+        Press(PhysicalKey.T, Ctrl);
+        Editor.Text = "select pg_sleep(60)";
+        Press(PhysicalKey.F5);
+        var running = QueryTab.RunCommand.ExecutionTask!;
+        await started.Task;
+
+        Press(PhysicalKey.Enter, Ctrl);
+        Assert.Equal("select pg_sleep(60)", Editor.Text);
+
+        FocusTree();
+        Press(PhysicalKey.Escape);
+        await running.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.StartsWith("Cancelled after", QueryTab.StatusText);
+    });
+
+#pragma warning disable CS8425 // takes the fake's cancel token as a plain argument
+    private static async IAsyncEnumerable<QueryEvent> Sleep(TaskCompletionSource started, CancellationToken cancel)
+    {
+        started.SetResult();
+        try
+        {
+            await Task.Delay(Timeout.Infinite, cancel);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        yield return new QueryFailed("canceling statement due to user request", "57014", null);
+    }
+#pragma warning restore CS8425
+
+    [Fact]
+    public Task Double_click_on_a_table_shows_its_rows_once_and_F5_then_reloads_them() => InWindow(async () =>
+    {
+        var row = await ShowOrdersTable();
+
+        DoubleClick(TitleOf(row));
+        await LoadingDone();
+
+        Assert.Equal("orders", Assert.Single(_main.Tabs).Title);
+        Assert.Equal(500, TableTab.Data!.Rows.Count);
+        var grid = _window.GetVisualDescendants().OfType<DataGrid>().Single();
+        Assert.Equal("id", Assert.Single(grid.Columns).Header);
+        Assert.True(FocusIsInTheGrid);
+
+        Press(PhysicalKey.F5);
+        await LoadingDone();
+        Assert.Equal(2, _provider.Executed.Count);
+
+        DoubleClick(TitleOf(row));
+        await LoadingDone();
+        Assert.Single(_main.Tabs);
+        Assert.Equal(2, _provider.Executed.Count); // only selects the open tab
+        Assert.True(FocusIsInTheGrid);
+    });
+
+    [Fact]
+    public Task Double_click_beside_the_table_or_on_a_schema_opens_nothing() => InWindow(async () =>
+    {
+        var row = await ShowOrdersTable();
+        _main.SelectedNode = (TreeNodeViewModel)row.DataContext!;
+        var tree = _window.GetVisualDescendants().OfType<TreeView>().Single();
+
+        DoubleClick(tree.TranslatePoint(new Point(40, tree.Bounds.Height - 20), _window)!.Value);
+        Assert.Empty(_main.Tabs);
+
+        var schema = (TreeNodeViewModel)Row("public").DataContext!;
+        DoubleClick(TitleOf(Row("public")));
+        Assert.Empty(_main.Tabs);
+        Assert.False(schema.IsExpanded); // still collapses and expands
+    });
+
+    [Fact]
+    public Task Enter_opens_a_table_and_still_expands_a_schema() => InWindow(async () =>
+    {
+        var row = await ShowOrdersTable();
+        var schema = Row("public");
+        var schemaNode = (TreeNodeViewModel)schema.DataContext!;
+        _main.SelectedNode = schemaNode;
+        schema.Focus();
+        Press(PhysicalKey.Enter);
+        Assert.Empty(_main.Tabs);
+        Assert.False(schemaNode.IsExpanded);
+        Press(PhysicalKey.Enter);
+        Assert.True(schemaNode.IsExpanded);
+
+        row = Row("orders");
+        _main.SelectedNode = (TreeNodeViewModel)row.DataContext!;
+        row.Focus();
+        Press(PhysicalKey.Enter);
+        await LoadingDone();
+
+        Assert.Equal(500, TableTab.Data!.Rows.Count);
+    });
+
+    [Fact]
+    public Task Query_and_table_tabs_each_show_their_own_view() => InWindow(async () =>
+    {
+        var row = await ShowOrdersTable();
+        Press(PhysicalKey.T, Ctrl);
+        Editor.Text = "select 1";
+        DoubleClick(TitleOf(row));
+        await LoadingDone();
+        Assert.Empty(_window.GetVisualDescendants().OfType<TextEditor>());
+
+        _main.SelectedTab = _main.Tabs[0];
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("select 1", Editor.Text);
+        Assert.Empty(_window.GetVisualDescendants().OfType<TableDataTabView>());
+    });
+
+    [Fact]
+    public Task Next_page_starts_at_its_first_row() => InWindow(async () =>
+    {
+        DoubleClick(TitleOf(await ShowOrdersTable()));
+        await LoadingDone();
+        var grid = _window.GetVisualDescendants().OfType<DataGrid>().Single();
+        grid.ScrollIntoView(TableTab.Data!.Rows[^1], null);
+        Dispatcher.UIThread.RunJobs();
+
+        await TableTab.NextPageCommand.ExecuteAsync(null);
+        Dispatcher.UIThread.RunJobs();
+
+        var visible = grid.GetVisualDescendants().OfType<DataGridRow>().Where(r => r.IsVisible)
+            .Select(r => (int)((ResultRow)r.DataContext!)[0]!);
+        Assert.Equal(501, visible.Min());
+    });
+
+    private DataGridColumnHeader Header(string name) => _window.GetVisualDescendants().OfType<DataGridColumnHeader>()
+        .Single(h => h.IsVisible && h.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == name));
+
+    private double HeaderX(string name) => Header(name).TranslatePoint(default, _window)!.Value.X;
+
+    private string HeaderText(string name) =>
+        string.Join(" ", Header(name).GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsVisible).Select(t => t.Text));
+
+    private async Task ClickHeader(string name)
+    {
+        var header = Header(name);
+        var point = header.TranslatePoint(new Point(20, header.Bounds.Height / 2), _window)!.Value;
+        _window.MouseMove(point);
+        _window.MouseDown(point, MouseButton.Left);
+        _window.MouseUp(point, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+        if (_main.SelectedTab is TableDataTabViewModel table)
+        {
+            await (table.SortCommand.ExecutionTask ?? Task.CompletedTask);
+        }
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    [Fact]
+    public Task Clicking_a_column_header_sorts_on_the_server_and_marks_the_column() => InWindow(async () =>
+    {
+        var row = await ShowOrdersTable();
+        var columns = Enumerable.Range(1, 30).Select(i => new ColumnInfo($"column_{i}", "integer", typeof(int))).ToList();
+        _provider.Execute = (_, _) => new QueryEvent[]
+        {
+            new ResultSetStarted(columns),
+            // Not in order of any kind: the grid must show rows exactly as the server sent them.
+            new RowBatch(new[] { 2, 3, 1 }.Select(v => columns.Select(_ => (object?)v).ToArray()).ToList()),
+            new StatementCompleted(0, TimeSpan.Zero),
+        }.ToAsyncEnumerable();
+        DoubleClick(TitleOf(row));
+        await LoadingDone();
+        var grid = _window.GetVisualDescendants().OfType<DataGrid>().Single();
+        grid.ScrollIntoView(TableTab.Data!.Rows[0], grid.Columns[^1]);
+        Dispatcher.UIThread.RunJobs();
+        double before = HeaderX("column_29");
+
+        await ClickHeader("column_29");
+
+        Assert.Contains("order [column_29,id]", _provider.Executed[^1]);
+        Assert.Equal("column_29 ▲", HeaderText("column_29"));
+        Assert.Equal("column_29", grid.Columns[28].Header); // what is copied to the clipboard
+        Assert.InRange(HeaderX("column_29"), before - 40, before + 40); // did not scroll away
+        var shown = grid.GetVisualDescendants().OfType<DataGridRow>().Where(r => r.IsVisible).OrderBy(r => r.Bounds.Y);
+        Assert.Equal([2, 3, 1], shown.Select(r => (int)((ResultRow)r.DataContext!)[0]!));
+
+        await ClickHeader("column_29");
+        Assert.Contains("order [column_29 desc,id]", _provider.Executed[^1]);
+        Assert.Equal("column_29 ▼", HeaderText("column_29"));
+
+        await ClickHeader("column_29");
+        Assert.Contains("order [id]", _provider.Executed[^1]);
+        Assert.Equal("column_29", HeaderText("column_29"));
+    });
+
+    [Fact]
+    public Task Query_results_are_not_sorted_by_clicking_a_header() => InWindow(async () =>
+    {
+        await ShowOrdersTable();
+        Press(PhysicalKey.T, Ctrl);
+        Editor.Text = "select id from orders limit 5 offset 0";
+        Press(PhysicalKey.F5);
+        await (QueryTab.RunCommand.ExecutionTask ?? Task.CompletedTask);
+        Dispatcher.UIThread.RunJobs();
+
+        await ClickHeader("id");
+
+        Assert.Single(_provider.Executed);
+        Assert.Equal("id", HeaderText("id"));
+    });
+
+    private TextBox FilterBox => _window.GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "FilterBox");
+
+    [Fact]
+    public Task Typing_a_filter_and_pressing_Enter_applies_it_and_keeps_focus_in_the_box() => InWindow(async () =>
+    {
+        DoubleClick(TitleOf(await ShowOrdersTable()));
+        await LoadingDone();
+        FilterBox.Focus();
+
+        _window.KeyTextInput("id > 5x");
+        Press(PhysicalKey.Backspace);
+        Assert.Single(_provider.Executed);
+        Press(PhysicalKey.Enter);
+        await (TableTab.ApplyFilterCommand.ExecutionTask ?? Task.CompletedTask);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal("page public.orders where id > 5 order [id] limit 501 offset 0", _provider.Executed[^1]);
+        Assert.Equal(2, _provider.Executed.Count);
+        Assert.True(FilterBox.IsFocused);
+        Assert.Single(_main.Tabs);
+    });
+
+    [Fact]
+    public Task Each_table_tab_keeps_its_own_filter() => InWindow(async () =>
+    {
+        DoubleClick(TitleOf(await ShowOrdersTable()));
+        await LoadingDone();
+        var first = TableTab;
+        FilterBox.Focus();
+        _window.KeyTextInput("id > 5");
+        var second = new TableDataTabViewModel(new DbObjectNode(DbObjectKind.View, "v", "public"), first.Profile, _manager);
+        _main.Tabs.Add(second);
+
+        _main.SelectedTab = second;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("", FilterBox.Text ?? "");
+
+        _main.SelectedTab = first;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("id > 5", FilterBox.Text);
+        Assert.Equal("", second.FilterText);
+    });
+
+    [Fact]
+    public Task Ctrl_W_closes_the_current_tab() => InWindow(() =>
+    {
+        Press(PhysicalKey.T, Ctrl);
+
+        Press(PhysicalKey.W, Ctrl);
+
+        Assert.Empty(_main.Tabs);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task Connection_shortcuts_open_the_dialog_for_new_and_edit() => InWindow(() =>
+    {
+        var titles = new List<string>();
+        _main.ShowConnectionDialog = dialog =>
+        {
+            titles.Add(dialog.WindowTitle);
+            return Task.FromResult<ConnectionProfile?>(null);
+        };
+
+        Press(PhysicalKey.N, CtrlShift);
+        Press(PhysicalKey.F4);
+
+        Assert.Equal(["New connection", "Edit connection"], titles);
+        Assert.Empty(_main.Tabs);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task Ctrl_T_in_the_connection_dialog_tests_the_connection() => InWindow(async () =>
+    {
+        var viewModel = new ConnectionDialogViewModel(_manager) { Name = "dev" };
+        var dialog = new ConnectionDialog { DataContext = viewModel };
+        dialog.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        dialog.KeyPressQwerty(PhysicalKey.T, Ctrl);
+        await (viewModel.TestCommand.ExecutionTask ?? Task.CompletedTask);
+
+        Assert.Equal("Connected: Fake 1.0", viewModel.StatusText);
+        dialog.Close();
+    });
+
+    [Fact]
+    public Task F1_opens_help_and_escape_closes_it() => InWindow(() =>
+    {
+        Press(PhysicalKey.T, Ctrl); // from the editor, which must not swallow the key
+
+        Press(PhysicalKey.F1);
+        var help = Assert.IsType<HelpDialog>(Assert.Single(_window.OwnedWindows));
+        help.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Empty(_window.OwnedWindows);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task Disconnect_and_refresh_act_on_the_selected_connection() => InWindow(async () =>
+    {
+        var connection = (ConnectionNodeViewModel)_main.Connections[0];
+
+        Press(PhysicalKey.R, Ctrl);
+        await (_main.RefreshCommand.ExecutionTask ?? Task.CompletedTask);
+        Assert.True(connection.IsConnected);
+
+        Press(PhysicalKey.D, CtrlShift);
+        await (_main.DisconnectCommand.ExecutionTask ?? Task.CompletedTask);
+        Assert.False(connection.IsConnected);
+    });
+
+    [Fact]
+    public Task Delete_key_asks_to_delete_the_connection_only_from_the_tree() => InWindow(() =>
+    {
+        int asked = 0;
+        _main.Confirm = _ =>
+        {
+            asked++;
+            return Task.FromResult(false);
+        };
+        Press(PhysicalKey.T, Ctrl);
+        Editor.Text = "abc";
+
+        Press(PhysicalKey.Delete);
+        Assert.Equal((0, "bc"), (asked, Editor.Text));
+
+        FocusTree();
+        Press(PhysicalKey.Delete);
+        Assert.Equal(1, asked);
+        return Task.CompletedTask;
+    });
+}

@@ -1,0 +1,62 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:BeharDB.App.ViewModels"
+             xmlns:views="using:BeharDB.App.Views"
+             xmlns:ae="using:AvaloniaEdit"
+             x:Class="BeharDB.App.Views.QueryTabView"
+             x:DataType="vm:QueryTabViewModel">
+
+    <Grid RowDefinitions="Auto,2*,4,3*,Auto">
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="6" Margin="6">
+            <Button Classes="action accent" Command="{Binding RunCommand}">
+                <ToolTip.Tip>
+                    <views:ActionTip Title="Run" Keys="F5 or Ctrl+Enter"
+                                     Details="Runs the selected text, or the whole script when nothing is selected." />
+                </ToolTip.Tip>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Path Classes="icon" Data="{StaticResource IconRun}" />
+                    <TextBlock Text="Run" VerticalAlignment="Center" />
+                </StackPanel>
+            </Button>
+            <Button Classes="action icon" Command="{Binding CancelCommand}" AutomationProperties.Name="Cancel">
+                <ToolTip.Tip>
+                    <views:ActionTip Title="Cancel" Keys="Esc"
+                                     Details="Stops the running query." />
+                </ToolTip.Tip>
+                <Path Classes="icon" Data="{StaticResource IconStop}" />
+            </Button>
+            <TextBlock Text="{Binding ConnectionName}" VerticalAlignment="Center" Foreground="{DynamicResource BeharTextMutedBrush}" Margin="8,0,0,0" />
+        </StackPanel>
+
+        <ae:TextEditor Grid.Row="1" Name="Editor"
+                       FontFamily="Cascadia Code,Consolas,monospace" FontSize="13"
+                       ShowLineNumbers="True" Padding="4"
+                       Background="{DynamicResource BeharSurfaceRaisedBrush}" Foreground="{DynamicResource BeharTextBrush}"
+                       HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" />
+
+        <GridSplitter Grid.Row="2" ResizeDirection="Rows" />
+
+        <DockPanel Grid.Row="3">
+            <TextBox DockPanel.Dock="Bottom" Height="88" IsReadOnly="True" AcceptsReturn="True"
+                     Text="{Binding Messages}" PlaceholderText="Messages"
+                     FontFamily="Cascadia Code,Consolas,monospace" FontSize="12" />
+            <TabControl ItemsSource="{Binding Results}" SelectedItem="{Binding SelectedResult}" Padding="0">
+                <TabControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ResultSetViewModel">
+                        <TextBlock Text="{Binding Title}" FontSize="13" />
+                    </DataTemplate>
+                </TabControl.ItemTemplate>
+                <TabControl.ContentTemplate>
+                    <DataTemplate x:DataType="vm:ResultSetViewModel">
+                        <views:ResultSetView />
+                    </DataTemplate>
+                </TabControl.ContentTemplate>
+            </TabControl>
+        </DockPanel>
+
+        <Border Grid.Row="4" Padding="8,3">
+            <TextBlock Text="{Binding StatusText}" FontSize="12" Foreground="{DynamicResource BeharTextMutedBrush}" TextTrimming="CharacterEllipsis" />
+        </Border>
+    </Grid>
+
+</UserControl>

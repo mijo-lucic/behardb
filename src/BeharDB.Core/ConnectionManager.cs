@@ -1,0 +1,69 @@
+using BeharDB.Providers.Abstractions;
+using BeharDB.Storage;
+
+namespace BeharDB.Core;
+
+/// <summary>
+/// Saved connections and the way to open them. Profiles live in the profile store,
+/// passwords in the secret store; they are joined only at the moment of connecting.
+/// </summary>
+public sealed class ConnectionManager
+{
+    private readonly IConnectionProfileStore _profiles;
+    private readonly ISecretStore _secrets;
+
+    public ConnectionManager(ProviderRegistry providers, IConnectionProfileStore profiles, ISecretStore secrets)
+    {
+        Providers = providers;
+        _profiles = profiles;
+        _secrets = secrets;
+    }
+
+    public ProviderRegistry Providers { get; }
+
+    /// <summary>Saved profiles, without passwords.</summary>
+    public IReadOnlyList<ConnectionProfile> GetProfiles() => _profiles.Load();
+
+    public string? GetPassword(ConnectionProfile profile) => _secrets.Get(SecretKey(profile));
+
+    /// <summary>Adds or replaces a profile. An empty password removes the stored one.</summary>
+    public void Save(ConnectionProfile profile)
+    {
+        var all = _profiles.Load().ToList();
+        int index = all.FindIndex(p => p.Id == profile.Id);
+        if (index >= 0)
+        {
+            all[index] = profile;
+        }
+        else
+        {
+            all.Add(profile);
+        }
+        _profiles.Save(all);
+
+        if (string.IsNullOrEmpty(profile.Password))
+        {
+            _secrets.Remove(SecretKey(profile));
+        }
+        else
+        {
+            _secrets.Set(SecretKey(profile), profile.Password);
+        }
+    }
+
+    public void Delete(ConnectionProfile profile)
+    {
+        _profiles.Save(_profiles.Load().Where(p => p.Id != profile.Id));
+        _secrets.Remove(SecretKey(profile));
+    }
+
+    /// <summary>Opens a session for a saved profile, using its stored password.</summary>
+    public Task<IDbSession> OpenSessionAsync(ConnectionProfile profile, CancellationToken ct = default) =>
+        Providers.Get(profile.ProviderId).OpenSessionAsync(profile with { Password = GetPassword(profile) }, ct);
+
+    /// <summary>Tests a profile exactly as given, for example while it is being edited.</summary>
+    public Task<ServerInfo> TestAsync(ConnectionProfile profile, CancellationToken ct = default) =>
+        Providers.Get(profile.ProviderId).TestConnectionAsync(profile, ct);
+
+    private static string SecretKey(ConnectionProfile profile) => $"connection/{profile.Id:N}/password";
+}

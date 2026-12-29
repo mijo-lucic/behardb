@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 96" width="300" height="96" role="img" aria-label="BeharDB">
+<title>BeharDB</title>
+<g transform="translate(48 48)">
+  <g fill="#1B171A">
+    <path d="M0,-10 C-5,-14 -13,-21 -13,-30 C-13,-38 -7.5,-43 0,-43 C7.5,-43 13,-38 13,-30 C13,-21 5,-14 0,-10 Z" transform="rotate(72)"/>
+    <path d="M0,-10 C-5,-14 -13,-21 -13,-30 C-13,-38 -7.5,-43 0,-43 C7.5,-43 13,-38 13,-30 C13,-21 5,-14 0,-10 Z" transform="rotate(144)"/>
+    <path d="M0,-10 C-5,-14 -13,-21 -13,-30 C-13,-38 -7.5,-43 0,-43 C7.5,-43 13,-38 13,-30 C13,-21 5,-14 0,-10 Z" transform="rotate(216)"/>
+    <path d="M0,-10 C-5,-14 -13,-21 -13,-30 C-13,-38 -7.5,-43 0,-43 C7.5,-43 13,-38 13,-30 C13,-21 5,-14 0,-10 Z" transform="rotate(288)"/>
+  </g>
+  <path d="M0,-10 C-5,-14 -13,-21 -13,-30 C-13,-38 -7.5,-43 0,-43 C7.5,-43 13,-38 13,-30 C13,-21 5,-14 0,-10 Z" fill="#C4476A"/>
+  <circle r="5.5" fill="#E3B95C"/>
+</g>
+<text x="104" y="63" font-family="Inter, 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif" font-size="44" letter-spacing="-0.5" fill="#1B171A"><tspan font-weight="700">Behar</tspan><tspan font-weight="400" fill="#5E525A">DB</tspan></text>
+</svg>

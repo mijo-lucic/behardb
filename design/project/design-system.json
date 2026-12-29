@@ -1,0 +1,35 @@
+{
+  "v": 3,
+  "layout": "files",
+  "createdOnFiles": { "v": 1, "at": "2026-12-28T12:00:00Z" },
+  "title": "BeharDB design system",
+  "namespace": "BeharDB",
+  "libraries": [],
+  "sections": {},
+  "groups": ["Logos"],
+  "assetGroups": {
+    "Logos": {
+      "name": "Logos",
+      "tile": "l",
+      "order": [
+        "behardb-lockup.svg",
+        "behardb-lockup-dark.svg",
+        "behardb-mark.svg",
+        "behardb-mark-dark.svg",
+        "behardb-mark-mono.svg",
+        "behardb-icon.svg"
+      ],
+      "files": {
+        "behardb-mark.svg": { "name": "behardb-mark.svg", "blob": "f3095cba7cf92e4c2deab725498bcd0b", "size": 982, "type": "image/svg+xml" },
+        "behardb-mark-dark.svg": { "name": "behardb-mark-dark.svg", "blob": "5cef3174aff348845ab320feab5e8fad", "size": 1018, "type": "image/svg+xml" },
+        "behardb-mark-mono.svg": { "name": "behardb-mark-mono.svg", "blob": "9291f59d543ab27af9d8ee1b30d93920", "size": 963, "type": "image/svg+xml" },
+        "behardb-icon.svg": { "name": "behardb-icon.svg", "blob": "dad8fe39c93a2a3faf8d02dbd4ee5c80", "size": 1062, "type": "image/svg+xml" },
+        "behardb-lockup.svg": { "name": "behardb-lockup.svg", "blob": "3fcf32d45f3033a006945afd70076337", "size": 1219, "type": "image/svg+xml" },
+        "behardb-lockup-dark.svg": { "name": "behardb-lockup-dark.svg", "blob": "6b6ae2a285dbb31c3a9ba66da85f53c8", "size": 1255, "type": "image/svg+xml" }
+      }
+    }
+  },
+  "blobs": {},
+  "docs": { "sections": [] },
+  "lastChange": { "by": "Claude", "at": "2026-12-28T12:00:00Z", "via": "Claude Code", "note": "First version: palette, type, spacing, radii, logos and cover." }
+}

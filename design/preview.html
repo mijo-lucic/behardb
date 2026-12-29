@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BeharDB identity preview</title>
+<style>
+  body { margin: 0; font: 14px/20px Inter, "Segoe UI", system-ui, sans-serif; color: #1F1A1E; background: #FBF7F8; }
+  main { max-width: 960px; margin: 0 auto; padding: 24px; display: grid; gap: 24px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .tile { border-radius: 10px; padding: 24px; display: flex; align-items: center; gap: 24px; flex-wrap: wrap; border: 1px solid #E3D7DB; }
+  .light { background: #FBF7F8; } .white { background: #fff; }
+  .dark { background: #231E22; border-color: #3F363D; }
+  .sizes img { vertical-align: middle; margin-right: 12px; }
+  .swatches { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
+  .swatches div { height: 56px; border-radius: 6px; font-size: 11px; padding: 6px; box-sizing: border-box; display: flex; align-items: flex-end; }
+</style>
+</head>
+<body>
+<main>
+  <div class="row">
+    <div class="tile light"><img src="project/assets/Logos/behardb-lockup.svg" height="72" alt="BeharDB"></div>
+    <div class="tile dark"><img src="project/assets/Logos/behardb-lockup-dark.svg" height="72" alt="BeharDB"></div>
+  </div>
+  <div class="row">
+    <div class="tile white">
+      <img src="project/assets/Logos/behardb-mark.svg" height="96" alt="">
+      <img src="project/assets/Logos/behardb-mark-mono.svg" height="96" alt="">
+      <img src="project/assets/Logos/behardb-icon.svg" height="96" alt="">
+    </div>
+    <div class="tile dark">
+      <img src="project/assets/Logos/behardb-mark-dark.svg" height="96" alt="">
+      <span class="sizes">
+        <img src="project/assets/Logos/behardb-icon.svg" height="48" alt="">
+        <img src="project/assets/Logos/behardb-icon.svg" height="32" alt="">
+        <img src="project/assets/Logos/behardb-icon.svg" height="24" alt="">
+        <img src="project/assets/Logos/behardb-icon.svg" height="16" alt="">
+      </span>
+    </div>
+  </div>
+  <div class="swatches">
+    <div style="background:#1B171A;color:#F3ECEE">bark-950</div>
+    <div style="background:#231E22;color:#F3ECEE">bark-900</div>
+    <div style="background:#A93859;color:#fff">blossom-600</div>
+    <div style="background:#C4476A;color:#fff">blossom-500</div>
+    <div style="background:#E88BA6;color:#1F1A1E">blossom-300</div>
+    <div style="background:#F8DDE5;color:#1F1A1E">blossom-100</div>
+    <div style="background:#F3ECEE;color:#1F1A1E">petal-100</div>
+    <div style="background:#3F6B35;color:#fff">sprout-600</div>
+    <div style="background:#9CC48D;color:#1F1A1E">sprout-300</div>
+    <div style="background:#E3B95C;color:#1F1A1E">pollen-400</div>
+    <div style="background:#815B10;color:#fff">pollen-700</div>
+    <div style="background:#2F6593;color:#fff">sky-600</div>
+    <div style="background:#8FB8DD;color:#1F1A1E">sky-300</div>
+    <div style="background:#B5391F;color:#fff">ember-600</div>
+  </div>
+</main>
+</body>
+</html>

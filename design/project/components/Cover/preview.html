@@ -1,0 +1,50 @@
+<!-- @dsCard height=288 -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; }
+  .cover { position: relative; width: 960px; height: 288px; overflow: hidden; background: var(--surface-app, #FBF7F8); }
+  .cover svg { position: absolute; inset: 0; display: block; }
+  .words { position: absolute; left: 24px; bottom: 24px; width: 440px; }
+  .name { margin: 0; font-family: var(--font-sans, Inter, "Segoe UI", system-ui, sans-serif); font-size: 96px; line-height: 0.92; font-weight: 700; letter-spacing: -0.03em; color: var(--text, #1F1A1E); }
+  .tagline { margin: 16px 0 0; font-family: var(--font-sans, Inter, "Segoe UI", system-ui, sans-serif); font-size: 14px; line-height: 20px; color: var(--text-muted, #5E525A); }
+  .slab { fill: var(--text, #1F1A1E); }
+  .blossom { fill: var(--blossom-500, #C4476A); }
+  .leaf { fill: var(--sprout-600, #3F6B35); }
+  .pollen { fill: var(--pollen-400, #E3B95C); }
+  .ground { fill: var(--surface-app, #FBF7F8); }
+  .tile { rx: var(--radius-lg, 10px); }
+</style>
+</head>
+<body>
+<div class="cover">
+  <!--
+    blocks: text (ink slab, 336 x 288, bleeds off top, right and bottom), blossom-500 (128 x 176), sprout-600 (128 x 96), pollen-400 (centre disc)
+    arrangement: one tall slab with two satellites stacked to its left, all right of x = 480
+    pattern: literal motif. The README says the mark is a five-petal blossom seen from above with one coloured petal, so the pattern is that petal silhouette five times, cut out of the slab in the ground colour
+    steps and radii: gaps space-4 (16px), satellite corners radius-lg, petals scaled 3.2x from the mark
+  -->
+  <svg viewBox="0 0 960 288" width="960" height="288" aria-hidden="true">
+    <rect class="blossom tile" x="480" y="0" width="128" height="176"/>
+    <rect class="leaf tile" x="480" y="192" width="128" height="96"/>
+    <rect class="slab" x="624" y="0" width="336" height="288"/>
+    <g transform="translate(792 150) scale(3.2)">
+      <g class="ground">
+        <path d="M0,-10 C-5,-14 -13,-21 -13,-30 C-13,-38 -7.5,-43 0,-43 C7.5,-43 13,-38 13,-30 C13,-21 5,-14 0,-10 Z" transform="rotate(72)"/>
+        <path d="M0,-10 C-5,-14 -13,-21 -13,-30 C-13,-38 -7.5,-43 0,-43 C7.5,-43 13,-38 13,-30 C13,-21 5,-14 0,-10 Z" transform="rotate(144)"/>
+        <path d="M0,-10 C-5,-14 -13,-21 -13,-30 C-13,-38 -7.5,-43 0,-43 C7.5,-43 13,-38 13,-30 C13,-21 5,-14 0,-10 Z" transform="rotate(216)"/>
+        <path d="M0,-10 C-5,-14 -13,-21 -13,-30 C-13,-38 -7.5,-43 0,-43 C7.5,-43 13,-38 13,-30 C13,-21 5,-14 0,-10 Z" transform="rotate(288)"/>
+      </g>
+      <path class="blossom" d="M0,-10 C-5,-14 -13,-21 -13,-30 C-13,-38 -7.5,-43 0,-43 C7.5,-43 13,-38 13,-30 C13,-21 5,-14 0,-10 Z"/>
+      <circle class="pollen" r="5.5"/>
+    </g>
+  </svg>
+  <div class="words">
+    <p class="name">BeharDB</p>
+    <p class="tagline">A lightweight database manager, named for the spring blossom.</p>
+  </div>
+</div>
+</body>
+</html>

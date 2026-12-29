@@ -1,0 +1,443 @@
+﻿using System.Diagnostics;
+using BeharDB.Providers.Abstractions;
+using Npgsql;
+
+namespace BeharDB.Providers.PostgreSql.Tests;
+
+[Collection(PostgreSqlCollection.Name)]
+[Trait("Category", "Integration")]
+public class PostgreSqlIntegrationTests(PostgreSqlFixture fixture)
+{
+    // ---- connect ----
+
+    [Fact]
+    public async Task Test_connection_reports_the_server_version()
+    {
+        var info = await fixture.Provider.TestConnectionAsync(fixture.Profile);
+
+        Assert.Equal("PostgreSQL", info.ProductName);
+        Assert.True(Version.Parse(info.Version).Major >= 13, info.Version);
+    }
+
+    [Fact]
+    public async Task Wrong_password_fails_to_open_a_session()
+    {
+        var profile = fixture.Profile with { Password = "not-the-password" };
+
+        var ex = await Assert.ThrowsAsync<PostgresException>(() => fixture.Provider.OpenSessionAsync(profile));
+
+        Assert.Equal("28P01", ex.SqlState);
+    }
+
+    [Fact]
+    public async Task Sessions_identify_themselves_as_BeharDB()
+    {
+        await using var session = await fixture.OpenSessionAsync();
+
+        var events = await session.Queries.RunAsync("select current_setting('application_name')");
+
+        Assert.Equal("BeharDB", Assert.IsType<RowBatch>(events[1]).Rows[0][0]);
+    }
+
+    // ---- query ----
+
+    [Fact]
+    public async Task Select_streams_columns_then_rows_then_completion()
+    {
+        await using var session = await fixture.OpenSessionAsync();
+
+        var events = await session.Queries.RunAsync("select 1 as id, 'a'::text as name, null::int as missing");
+
+        Assert.Equal(3, events.Count);
+        var columns = Assert.IsType<ResultSetStarted>(events[0]).Columns;
+        Assert.Equal(["id", "name", "missing"], columns.Select(c => c.Name));
+        Assert.Equal(["integer", "text", "integer"], columns.Select(c => c.DataTypeName));
+        var row = Assert.Single(Assert.IsType<RowBatch>(events[1]).Rows);
+        Assert.Equal([1, "a", null], row);
+        Assert.IsType<StatementCompleted>(events[2]);
+    }
+
+    [Fact]
+    public async Task Large_results_arrive_in_batches()
+    {
+        await using var session = await fixture.OpenSessionAsync();
+
+        var events = await session.Queries.RunAsync(
+            "select n from generate_series(1, 2500) n", new ExecuteOptions { BatchSize = 1000 });
+
+        var batches = events.OfType<RowBatch>().ToList();
+        Assert.Equal([1000, 1000, 500], batches.Select(b => b.Rows.Count));
+        Assert.Equal(2500, batches[^1].Rows[^1][0]);
+    }
+
+    [Fact]
+    public async Task Data_changes_report_rows_affected()
+    {
+        await using var session = await fixture.OpenSessionAsync();
+        await session.Queries.RunAsync("create temp table t (id int)");
+
+        var events = await session.Queries.RunAsync("insert into t values (1), (2), (3)");
+
+        var completed = Assert.IsType<StatementCompleted>(Assert.Single(events));
+        Assert.Equal(3, completed.RowsAffected);
+    }
+
+    [Fact]
+    public async Task Syntax_error_is_reported_with_its_position_and_the_session_stays_usable()
+    {
+        await using var session = await fixture.OpenSessionAsync();
+
+        var events = await session.Queries.RunAsync("select 1 frm x");
+
+        var failure = Assert.IsType<QueryFailed>(Assert.Single(events));
+        Assert.Equal("42601", failure.SqlState);
+        Assert.Equal(14, failure.Position); // 1-based, at the "x"
+
+        var after = await session.Queries.RunAsync("select 1");
+        Assert.IsType<StatementCompleted>(after[^1]);
+    }
+
+    [Fact]
+    public async Task Error_while_reading_rows_ends_the_stream_with_a_failure()
+    {
+        await using var session = await fixture.OpenSessionAsync();
+
+        var events = await session.Queries.RunAsync("select 10 / (3 - n) from generate_series(1, 5) n");
+
+        var failure = Assert.IsType<QueryFailed>(events[^1]);
+        Assert.Equal("22012", failure.SqlState); // division by zero
+        Assert.DoesNotContain(events, e => e is StatementCompleted);
+    }
+
+    [Fact]
+    public async Task Cancel_stops_a_running_statement_on_the_server()
+    {
+        await using var session = await fixture.OpenSessionAsync();
+        var stopwatch = Stopwatch.StartNew();
+
+        var running = session.Queries.RunAsync("select pg_sleep(30)");
+        await Task.Delay(500);
+        await session.Queries.CancelAsync();
+        var events = await running;
+
+        Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(10), $"took {stopwatch.Elapsed}");
+        var failure = Assert.IsType<QueryFailed>(events[^1]);
+        Assert.Equal("57014", failure.SqlState); // query_canceled
+
+        var after = await session.Queries.RunAsync("select 1");
+        Assert.IsType<StatementCompleted>(after[^1]);
+    }
+
+    [Theory]
+    [InlineData(true)] // the driver learns the types of the database when it connects
+    [InlineData(false)]
+    public async Task Values_without_a_dotnet_equivalent_do_not_lose_the_row(bool typeKnownWhenConnecting)
+    {
+        await using var creator = await fixture.OpenSessionAsync();
+        await creator.Queries.RunAsync("drop type if exists pair");
+        await creator.Queries.RunAsync("create type pair as (a int, b text)");
+        await using var other = await fixture.OpenSessionAsync();
+        var session = typeKnownWhenConnecting ? other : creator;
+
+        var events = await session.Queries.RunAsync(
+            "select 1 as before, 1e100::numeric as big, interval '1 month' as span, row(1, 'x')::pair as pair, 'after'::text as after");
+
+        var row = Assert.Single(Assert.Single(events.OfType<RowBatch>()).Rows);
+        Assert.Equal(1, row[0]);
+        Assert.Equal("<unreadable numeric>", row[1]!.ToString());
+        Assert.All(row[2..4], value => Assert.IsType<UnreadableValue>(value));
+        Assert.Equal("after", row[4]);
+        Assert.IsType<StatementCompleted>(events[^1]);
+    }
+
+    // ---- table pages ----
+
+    [Fact]
+    public async Task Primary_key_is_listed_in_key_order_and_empty_without_one()
+    {
+        await using var session = await fixture.OpenSessionAsync();
+        await session.Queries.RunAsync("drop schema if exists \"Keys\" cascade");
+        await session.Queries.RunAsync("create schema \"Keys\"");
+        await session.Queries.RunAsync(
+            "create table \"Keys\".\"Order Items\" (line int, note text, \"Order Id\" int, primary key (\"Order Id\", line) include (note))");
+        await session.Queries.RunAsync("create table \"Keys\".log (id int unique)");
+        await session.Queries.RunAsync("create view \"Keys\".v as select * from \"Keys\".log");
+
+        Task<IReadOnlyList<string>> Key(DbObjectKind kind, string name) =>
+            session.Metadata.GetPrimaryKeyAsync(new DbObjectNode(kind, name, "Keys"));
+
+        Assert.Equal(["Order Id", "line"], await Key(DbObjectKind.Table, "Order Items"));
+        Assert.Empty(await Key(DbObjectKind.Table, "log"));
+        Assert.Empty(await Key(DbObjectKind.View, "v"));
+    }
+
+    [Theory]
+    [InlineData("n > 7 or n = 1", new[] { 1, 8, 9, 10 })]
+    [InlineData("n > 8 -- a comment", new[] { 9, 10 })]
+    [InlineData("name = 'a;b'", new[] { 2 })]
+    [InlineData(@"name = E'\'; x'", new[] { 3 })]
+    [InlineData("n > 100", new int[0])]
+    public async Task Filter_selects_rows(string filter, int[] expected)
+    {
+        await using var session = await FilterTableAsync();
+
+        var events = await RunFilterAsync(session, filter);
+
+        Assert.IsType<StatementCompleted>(events[^1]);
+        Assert.Equal(expected, events.OfType<RowBatch>().SelectMany(b => b.Rows).Select(r => (int)r[0]!));
+    }
+
+    [Theory]
+    [InlineData("true); delete from filter_rows; --")]
+    [InlineData("true); delete from filter_rows where (true")]
+    [InlineData(@"name = E'\''); delete from filter_rows; --'")] // our own splitter takes this for one statement
+    [InlineData("n >")]
+    [InlineData("no_such_column = 1")]
+    public async Task Bad_filter_fails_changes_nothing_and_keeps_the_session(string filter)
+    {
+        await using var session = await FilterTableAsync();
+
+        var events = await RunFilterAsync(session, filter);
+
+        Assert.IsType<QueryFailed>(Assert.Single(events));
+        var count = await session.Queries.RunAsync("select count(*) from filter_rows");
+        Assert.Equal(10L, Assert.Single(count.OfType<RowBatch>()).Rows[0][0]);
+    }
+
+    [Fact]
+    public async Task Single_statement_can_be_cancelled_on_the_server()
+    {
+        await using var session = await fixture.OpenSessionAsync();
+
+        var running = session.Queries.RunAsync("select pg_sleep(30)", new ExecuteOptions { SingleStatement = true });
+        await Task.Delay(500);
+        await session.Queries.CancelAsync();
+        var events = await running.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal("57014", Assert.IsType<QueryFailed>(events[^1]).SqlState);
+    }
+
+    // ---- typed SQL, which runs read-only ----
+
+    private static readonly ExecuteOptions ReadOnly = new() { ReadOnly = true };
+
+    private string PageOf(string query, params SortColumn[] orderBy) =>
+        fixture.Provider.Dialect.BuildPageQuery(
+            new TablePageRequest("public", "filter_rows") { Query = query, OrderBy = orderBy, Limit = 100 }).Text;
+
+    private static async Task<object?> CountAsync(IDbSession session) =>
+        Assert.Single((await session.Queries.RunAsync("select count(*) from filter_rows")).OfType<RowBatch>()).Rows[0][0];
+
+    [Fact]
+    public async Task Typed_query_is_paged_in_its_own_order_or_the_one_asked_for()
+    {
+        await using var session = await FilterTableAsync();
+        const string query = "with big as (select n from filter_rows where n > 7) select n, n * 2 as twice from big order by n desc -- note";
+
+        var own = await session.Queries.RunAsync(PageOf(query), ReadOnly);
+        var asked = await session.Queries.RunAsync(PageOf(query, new SortColumn("twice")), ReadOnly);
+
+        Assert.Equal(["n", "twice"], Assert.IsType<ResultSetStarted>(own[0]).Columns.Select(c => c.Name));
+        Assert.Equal([10, 9, 8], own.OfType<RowBatch>().Single().Rows.Select(r => r[0]));
+        Assert.Equal([8, 9, 10], asked.OfType<RowBatch>().Single().Rows.Select(r => r[0]));
+        Assert.IsType<StatementCompleted>(own[^1]);
+    }
+
+    [Theory]
+    [InlineData("delete from filter_rows")]
+    [InlineData("delete from filter_rows returning n")]
+    [InlineData("with gone as (delete from filter_rows returning n) select n from gone")]
+    [InlineData("select set_config('transaction_read_only', 'off', false)")]
+    [InlineData("select clear_filter_rows()")]
+    [InlineData("select set_config('transaction_read_only', 'off', true), clear_filter_rows()")]
+    [InlineData("select 1) as query; delete from filter_rows; select * from (select 1")]
+    public async Task Read_only_statement_cannot_change_data(string sql)
+    {
+        await using var session = await FilterTableAsync();
+        await session.Queries.RunAsync(
+            "create or replace function clear_filter_rows() returns int as $$ begin delete from filter_rows; return 1; end $$ language plpgsql");
+
+        // Both ways, because it is the transaction that must hold, whatever the statement is wrapped in.
+        foreach (string text in new[] { PageOf(sql), sql })
+        {
+            Assert.IsType<QueryFailed>((await session.Queries.RunAsync(text, ReadOnly))[^1]);
+            Assert.Equal(10L, await CountAsync(session));
+        }
+    }
+
+    [Fact]
+    public async Task Session_can_write_again_after_a_read_only_statement_succeeded_failed_or_was_left_early()
+    {
+        await using var session = await FilterTableAsync();
+
+        await session.Queries.RunAsync("select n from filter_rows", ReadOnly);
+        await session.Queries.RunAsync("select nope from filter_rows", ReadOnly);
+        await foreach (var _ in session.Queries.ExecuteAsync(new SqlStatement("select n from filter_rows"), ReadOnly))
+        {
+            break;
+        }
+
+        Assert.IsType<StatementCompleted>((await session.Queries.RunAsync("delete from filter_rows where n = 1"))[^1]);
+        Assert.Equal(9L, await CountAsync(session));
+    }
+
+    [Fact]
+    public async Task Read_only_statement_can_be_cancelled_and_the_session_stays_usable()
+    {
+        await using var session = await FilterTableAsync();
+
+        var running = session.Queries.RunAsync(PageOf("select pg_sleep(30)"), ReadOnly);
+        await Task.Delay(500);
+        await session.Queries.CancelAsync();
+        var events = await running.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal("57014", Assert.IsType<QueryFailed>(events[^1]).SqlState);
+        Assert.Equal(10L, await CountAsync(session));
+    }
+
+    private async Task<IDbSession> FilterTableAsync()
+    {
+        var session = await fixture.OpenSessionAsync();
+        await session.Queries.RunAsync("drop table if exists filter_rows");
+        await session.Queries.RunAsync("create table filter_rows (n int primary key, name text)");
+        await session.Queries.RunAsync(
+            "insert into filter_rows select i, case i when 2 then 'a;b' when 3 then chr(39) || '; x' else 'x' end from generate_series(1, 10) i");
+        return session;
+    }
+
+    private Task<List<QueryEvent>> RunFilterAsync(IDbSession session, string filter) =>
+        session.Queries.RunAsync(
+            fixture.Provider.Dialect.BuildPageQuery(new TablePageRequest("public", "filter_rows")
+            {
+                Filter = filter,
+                OrderBy = [new SortColumn("n")],
+                Limit = 100,
+            }).Text,
+            new ExecuteOptions { SingleStatement = true });
+
+    [Fact]
+    public async Task Reading_the_key_and_a_page_uses_one_connection()
+    {
+        const string name = "one-connection-test";
+        var profile = fixture.Profile with { Options = new Dictionary<string, string> { ["Application Name"] = name } };
+        await using var session = await fixture.Provider.OpenSessionAsync(profile);
+
+        await session.Metadata.GetPrimaryKeyAsync(new DbObjectNode(DbObjectKind.Table, "pg_class", "pg_catalog"));
+        await session.Queries.RunAsync("select * from pg_catalog.pg_class limit 1");
+
+        var events = await session.Queries.RunAsync($"select count(*) from pg_stat_activity where application_name = '{name}'");
+        Assert.Equal(1L, Assert.Single(events.OfType<RowBatch>()).Rows[0][0]);
+    }
+
+    [Fact]
+    public async Task Cancelling_the_key_read_leaves_the_session_usable()
+    {
+        var orders = new DbObjectNode(DbObjectKind.Table, "pg_class", "pg_catalog");
+        await using var session = await fixture.OpenSessionAsync();
+        await using var blocker = await fixture.OpenSessionAsync();
+        await blocker.Queries.RunAsync("begin");
+        await blocker.Queries.RunAsync("lock table pg_catalog.pg_index in access exclusive mode");
+        try
+        {
+            using var cancel = new CancellationTokenSource();
+            var reading = session.Metadata.GetPrimaryKeyAsync(orders, cancel.Token);
+            await Task.Delay(300);
+            Assert.False(reading.IsCompleted); // waits for the lock
+
+            cancel.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => reading.WaitAsync(TimeSpan.FromSeconds(10)));
+        }
+        finally
+        {
+            await blocker.Queries.RunAsync("rollback");
+        }
+
+        Assert.Equal(["oid"], await session.Metadata.GetPrimaryKeyAsync(orders));
+    }
+
+    [Fact]
+    public async Task Pages_cover_every_row_once_even_when_rows_were_updated()
+    {
+        await using var session = await fixture.OpenSessionAsync();
+        await session.Queries.RunAsync("drop table if exists \"Paged Rows\"");
+        await session.Queries.RunAsync("create table \"Paged Rows\" (id int primary key, n int)");
+        await session.Queries.RunAsync("insert into \"Paged Rows\" select i, 0 from generate_series(1, 25) i");
+        var ids = new List<object?>();
+
+        for (int offset = 0; offset < 30; offset += 10)
+        {
+            var query = fixture.Provider.Dialect.BuildPageQuery(
+                new TablePageRequest("public", "Paged Rows") { OrderBy = [new SortColumn("id")], Limit = 10, Offset = offset });
+            var events = await session.Queries.RunAsync(query.Text);
+            ids.AddRange(events.OfType<RowBatch>().SelectMany(b => b.Rows).Select(r => r[0]));
+            // An update moves rows physically, which would reorder an unordered read.
+            await session.Queries.RunAsync("update \"Paged Rows\" set n = n + 1 where id <= 5");
+        }
+
+        Assert.Equal(Enumerable.Range(1, 25).Cast<object?>(), ids);
+    }
+
+    [Fact]
+    public async Task Sorted_pages_with_many_equal_values_cover_every_row_once()
+    {
+        await using var session = await fixture.OpenSessionAsync();
+        await session.Queries.RunAsync("drop table if exists sorted_rows");
+        await session.Queries.RunAsync("create table sorted_rows (id int primary key, \"Group\" int)");
+        await session.Queries.RunAsync("insert into sorted_rows select i, i % 2 from generate_series(1, 20) i");
+        var ids = new List<object?>();
+
+        for (int offset = 0; offset < 20; offset += 5)
+        {
+            var query = fixture.Provider.Dialect.BuildPageQuery(new TablePageRequest("public", "sorted_rows")
+            {
+                OrderBy = [new SortColumn("Group", Descending: true), new SortColumn("id")],
+                Limit = 5,
+                Offset = offset,
+            });
+            var events = await session.Queries.RunAsync(query.Text);
+            ids.AddRange(events.OfType<RowBatch>().SelectMany(b => b.Rows).Select(r => r[0]));
+        }
+
+        var odd = Enumerable.Range(1, 20).Where(i => i % 2 == 1);
+        var even = Enumerable.Range(1, 20).Where(i => i % 2 == 0);
+        Assert.Equal(odd.Concat(even).Cast<object?>(), ids);
+    }
+
+    // ---- metadata ----
+
+    [Fact]
+    public async Task Metadata_lists_schemas_then_their_tables_and_views()
+    {
+        await using var session = await fixture.OpenSessionAsync();
+        await session.Queries.RunAsync("drop schema if exists shop cascade");
+        await session.Queries.RunAsync("create schema shop");
+        await session.Queries.RunAsync("create table shop.orders (id int primary key, total numeric)");
+        await session.Queries.RunAsync("create view shop.big_orders as select * from shop.orders where total > 100");
+        await session.Queries.RunAsync("create materialized view shop.order_totals as select sum(total) from shop.orders");
+
+        var schemas = await session.Metadata.GetChildrenAsync(null);
+        var shop = Assert.Single(schemas, s => s.Name == "shop");
+        Assert.Equal(DbObjectKind.Schema, shop.Kind);
+        Assert.Contains(schemas, s => s.Name == "public");
+        Assert.DoesNotContain(schemas, s => s.Name.StartsWith("pg_toast"));
+
+        var children = await session.Metadata.GetChildrenAsync(shop);
+        Assert.Equal(
+            [("big_orders", DbObjectKind.View), ("order_totals", DbObjectKind.MaterializedView), ("orders", DbObjectKind.Table)],
+            children.Select(c => (c.Name, c.Kind)));
+        Assert.All(children, c => Assert.Equal("shop", c.Schema));
+    }
+
+    [Fact]
+    public async Task Metadata_can_be_read_while_a_query_runs_on_the_session()
+    {
+        await using var session = await fixture.OpenSessionAsync();
+
+        var running = session.Queries.RunAsync("select pg_sleep(2)");
+        var schemas = await session.Metadata.GetChildrenAsync(null);
+
+        Assert.False(running.IsCompleted);
+        Assert.NotEmpty(schemas);
+        await running;
+    }
+}

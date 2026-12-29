@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/BeharDB.App/BeharDB.App.csproj" />
+    <Project Path="src/BeharDB.Core/BeharDB.Core.csproj" />
+    <Project Path="src/BeharDB.Providers.Abstractions/BeharDB.Providers.Abstractions.csproj" />
+    <Project Path="src/BeharDB.Providers.PostgreSql/BeharDB.Providers.PostgreSql.csproj" />
+    <Project Path="src/BeharDB.Storage/BeharDB.Storage.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/BeharDB.App.Tests/BeharDB.App.Tests.csproj" />
+    <Project Path="tests/BeharDB.Core.Tests/BeharDB.Core.Tests.csproj" />
+    <Project Path="tests/BeharDB.Providers.ContractTests/BeharDB.Providers.ContractTests.csproj" />
+    <Project Path="tests/BeharDB.Providers.PostgreSql.Tests/BeharDB.Providers.PostgreSql.Tests.csproj" />
+  </Folder>
+</Solution>
