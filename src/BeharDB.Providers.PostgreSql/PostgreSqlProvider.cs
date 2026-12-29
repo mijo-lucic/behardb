@@ -3,7 +3,7 @@ using Npgsql;
 
 namespace BeharDB.Providers.PostgreSql;
 
-public sealed class PostgreSqlProvider : IDatabaseProvider
+public sealed class PostgreSqlProvider : IDatabaseProvider, IBackupProvider
 {
     public string Id => "postgresql";
 
@@ -39,6 +39,18 @@ public sealed class PostgreSqlProvider : IDatabaseProvider
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         return new ServerInfo("PostgreSQL", connection.PostgreSqlVersion.ToString());
     }
+
+    public string FileExtension(BackupFormat format) => PostgreSqlBackup.FileExtension(format);
+
+    public string? FindToolsDirectory() => PostgreSqlBackup.FindToolsDirectory();
+
+    public Task BackupAsync(
+        ConnectionProfile profile, BackupRequest request, IProgress<string>? progress = null, CancellationToken ct = default) =>
+        PostgreSqlBackup.BackupAsync(profile, request, progress, ct);
+
+    public Task<RestoreResult> RestoreAsync(
+        ConnectionProfile profile, RestoreRequest request, IProgress<string>? progress = null, CancellationToken ct = default) =>
+        PostgreSqlBackup.RestoreAsync(profile, request, progress, ct);
 
     internal static string BuildConnectionString(ConnectionProfile profile)
     {
