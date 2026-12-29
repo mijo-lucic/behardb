@@ -16,7 +16,7 @@ using BeharDB.Providers.ContractTests;
 namespace BeharDB.App.Tests;
 
 /// <summary>Edits a table with real keys and clicks in an offscreen main window.</summary>
-[Collection("Avalonia")] // one Avalonia application at a time
+[Collection(AvaloniaTestCollection.Name)]
 public class GridEditingTests
 {
     private const RawInputModifiers Ctrl = RawInputModifiers.Control;
@@ -28,8 +28,11 @@ public class GridEditingTests
     private MainViewModel _main = null!;
     private MainWindow _window = null!;
 
-    public GridEditingTests()
+    private readonly AvaloniaTestSession _avalonia;
+
+    public GridEditingTests(AvaloniaTestSession avalonia)
     {
+        _avalonia = avalonia;
         ItemsTable.AddTo(_provider);
         _provider.Tree[""] = [ItemsTable.Node, new DbObjectNode(DbObjectKind.View, "v", "shop")];
         _manager = new ConnectionManager(new ProviderRegistry([_provider]), new InMemoryProfileStore(), new InMemorySecretStore());
@@ -38,8 +41,7 @@ public class GridEditingTests
 
     private async Task WithTable(Func<Task> test, bool editMode = true)
     {
-        using var session = HeadlessUnitTestSession.StartNew(typeof(RenderTests));
-        await session.Dispatch(async () =>
+        await _avalonia.Session.Dispatch(async () =>
         {
             _main = new MainViewModel(_manager);
             _window = new MainWindow { DataContext = _main };

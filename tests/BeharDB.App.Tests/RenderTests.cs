@@ -16,8 +16,8 @@ namespace BeharDB.App.Tests;
 /// under the test output folder (screenshots/). Nothing appears on the desktop. The tests
 /// fail if a view cannot be built or renders blank; the images are for a person to look at.
 /// </summary>
-[Collection("Avalonia")] // one Avalonia application at a time
-public class RenderTests
+[Collection(AvaloniaTestCollection.Name)]
+public class RenderTests(AvaloniaTestSession avalonia)
 {
     public static AppBuilder BuildAvaloniaApp() =>
         AppBuilder.Configure<App>()
@@ -33,9 +33,7 @@ public class RenderTests
     public async Task Windows_render_in_both_themes(string theme)
     {
         Directory.CreateDirectory(OutputDirectory);
-        using var session = HeadlessUnitTestSession.StartNew(typeof(RenderTests));
-
-        await session.Dispatch(async () =>
+        await avalonia.Session.Dispatch(async () =>
         {
             Application.Current!.RequestedThemeVariant = theme == "dark" ? ThemeVariant.Dark : ThemeVariant.Light;
 

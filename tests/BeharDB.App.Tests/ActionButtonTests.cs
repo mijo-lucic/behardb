@@ -15,8 +15,8 @@ using IconPath = Avalonia.Controls.Shapes.Path;
 namespace BeharDB.App.Tests;
 
 /// <summary>An icon says less than a word, so each one needs a name for screen readers and a tooltip.</summary>
-[Collection("Avalonia")] // one Avalonia application at a time
-public class ActionButtonTests
+[Collection(AvaloniaTestCollection.Name)]
+public class ActionButtonTests(AvaloniaTestSession avalonia)
 {
     private MainViewModel _main = null!;
     private MainWindow _window = null!;
@@ -30,8 +30,7 @@ public class ActionButtonTests
         var manager = new ConnectionManager(new ProviderRegistry([provider]), new InMemoryProfileStore(), new InMemorySecretStore());
         manager.Save(new ConnectionProfile { Name = "dev", ProviderId = "fake" });
 
-        using var session = HeadlessUnitTestSession.StartNew(typeof(RenderTests));
-        await session.Dispatch(async () =>
+        await avalonia.Session.Dispatch(async () =>
         {
             _main = new MainViewModel(manager);
             _window = new MainWindow { DataContext = _main };

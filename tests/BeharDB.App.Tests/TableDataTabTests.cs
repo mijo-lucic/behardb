@@ -61,7 +61,7 @@ public class TableDataTabTests
         await tab.NextPageCommand.ExecuteAsync(null);
 
         Assert.Equal((1001, 1200), Ids(tab));
-        Assert.StartsWith("Rows 1,001–1,200.", tab.StatusText);
+        Assert.StartsWith($"Rows {1001:N0}–{1200:N0}.", tab.StatusText);
         Assert.False(tab.NextPageCommand.CanExecute(null));
         Assert.Same(data, tab.Data); // the grid keeps its column widths
 

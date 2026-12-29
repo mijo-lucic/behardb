@@ -15,7 +15,7 @@ using BeharDB.Providers.ContractTests;
 namespace BeharDB.App.Tests;
 
 /// <summary>The SQL behind the rows of a table data tab, which the rows follow while it is edited.</summary>
-[Collection("Avalonia")] // one Avalonia application at a time
+[Collection(AvaloniaTestCollection.Name)]
 public class TableSqlTests
 {
     private const string TableSql = "table shop.orders order [id]";
@@ -26,8 +26,11 @@ public class TableSqlTests
     private readonly ConnectionManager _manager;
     private readonly ConnectionProfile _profile = new() { Name = "dev", ProviderId = "fake" };
 
-    public TableSqlTests()
+    private readonly AvaloniaTestSession _avalonia;
+
+    public TableSqlTests(AvaloniaTestSession avalonia)
     {
+        _avalonia = avalonia;
         _provider.PrimaryKeys["orders"] = ["id"];
         _provider.Columns["orders"] = [new TableColumn("id", IsNullable: false, HasDefault: false, IsReadOnly: false)];
         _provider.Execute = (statement, _) => FakeTable.Page(statement, 1200);
@@ -270,8 +273,7 @@ public class TableSqlTests
     private async Task InWindow(Func<TableDataTabViewModel, Task> test)
     {
         _provider.Tree[""] = [Orders, new DbObjectNode(DbObjectKind.View, "big_orders", "shop")];
-        using var session = HeadlessUnitTestSession.StartNew(typeof(RenderTests));
-        await session.Dispatch(async () =>
+        await _avalonia.Session.Dispatch(async () =>
         {
             _main = new MainViewModel(_manager);
             _window = new MainWindow { DataContext = _main };

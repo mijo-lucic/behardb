@@ -14,7 +14,7 @@ using BeharDB.Providers.ContractTests;
 namespace BeharDB.App.Tests;
 
 /// <summary>Presses real keys in an offscreen main window.</summary>
-[Collection("Avalonia")] // one Avalonia application at a time
+[Collection(AvaloniaTestCollection.Name)]
 public class ShortcutTests
 {
     private const RawInputModifiers Ctrl = RawInputModifiers.Control;
@@ -25,8 +25,11 @@ public class ShortcutTests
     private MainViewModel _main = null!;
     private MainWindow _window = null!;
 
-    public ShortcutTests()
+    private readonly AvaloniaTestSession _avalonia;
+
+    public ShortcutTests(AvaloniaTestSession avalonia)
     {
+        _avalonia = avalonia;
         _provider.Tree[""] = [new DbObjectNode(DbObjectKind.Schema, "public", HasChildren: true)];
         _manager = new ConnectionManager(new ProviderRegistry([_provider]), new InMemoryProfileStore(), new InMemorySecretStore());
         _manager.Save(new ConnectionProfile { Name = "dev", ProviderId = "fake" });
@@ -34,8 +37,7 @@ public class ShortcutTests
 
     private async Task InWindow(Func<Task> test)
     {
-        using var session = HeadlessUnitTestSession.StartNew(typeof(RenderTests));
-        await session.Dispatch(async () =>
+        await _avalonia.Session.Dispatch(async () =>
         {
             _main = new MainViewModel(_manager);
             _window = new MainWindow { DataContext = _main };

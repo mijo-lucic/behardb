@@ -1,2 +1,72 @@
-# behardb
-BeharDB is a free universal database manager.
+# BeharDB
+
+BeharDB is a free desktop database manager for PostgreSQL on Windows. It combines a schema browser with tabs for running SQL scripts and editing table data.
+
+## Basic features
+
+- **Connection profiles** — Test, save, and manage PostgreSQL connections. BeharDB stores profiles locally and encrypts saved passwords with Windows DPAPI for the current user.
+- **Object browser** — Expand a connection to explore schemas, tables, views, and materialized views. Double-click a table or view to open its rows.
+- **SQL editor** — Write SQL with syntax highlighting. Run a whole script or just the selected text, cancel a running query, and inspect result sets, row counts, execution times, and errors.
+- **Data grid** — Browse 500 rows per page, click a column header to sort, or filter with a SQL condition such as `id > 100`.
+- **SQL preview** — View and modify the query behind the grid. The grid refreshes automatically when you pause typing, and custom query results are read-only.
+- **Row editing** — Enable edit mode on a table with a primary key to add, update, or delete rows. Discard pending changes or save them together in one transaction.
+
+## Getting Started
+
+### Prerequisites
+
+- Windows with the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) installed
+- Git to clone the repository
+- Internet access to download NuGet packages on the first build
+
+You can build and launch BeharDB without a database. To work with data, you'll need access to a local or remote PostgreSQL server.
+
+### Build and run from source
+
+Open PowerShell and clone the repository. If you already have the source, open PowerShell in the folder containing `BeharDB.slnx` and skip this step.
+
+```powershell
+git clone https://github.com/mijo-lucic/behardb.git
+Set-Location behardb
+```
+
+Build the desktop app, then launch it. The build restores NuGet packages automatically.
+
+```powershell
+dotnet build .\src\BeharDB.App\BeharDB.App.csproj
+dotnet run --project .\src\BeharDB.App\BeharDB.App.csproj --no-build
+```
+
+### Connect to PostgreSQL
+
+1. Press `Ctrl+Shift+N` to open **New connection**.
+2. Name the connection and enter the host, port, database, username, and password.
+3. Select **Test connection**. Once the test succeeds, select **Save** and expand the connection to browse its schemas.
+
+## Testing
+
+Run these commands in PowerShell from the repository root.
+
+### Unit tests
+
+Run the unit tests and provider contract tests with the solution-wide filter below. These tests can run without Docker or a PostgreSQL server.
+
+```powershell
+dotnet test .\BeharDB.slnx --filter 'Category!=Integration'
+```
+
+### PostgreSQL integration tests
+
+1. Install Docker Desktop and start it in Linux container mode.
+2. Run `docker info --format '{{.OSType}}'` and confirm it reports `linux`.
+3. Run the integration tests.
+
+```powershell
+dotnet test .\tests\BeharDB.Providers.PostgreSql.Tests\BeharDB.Providers.PostgreSql.Tests.csproj --filter 'Category=Integration'
+```
+
+Testcontainers starts a temporary `postgres:18-alpine` container, creates the test database, and removes the container when the tests finish. It pulls the image on the first run if it isn't cached.
+
+To test a different PostgreSQL version, set `BEHARDB_TEST_PG_IMAGE` in the same PowerShell session before running the command. For example, use `$env:BEHARDB_TEST_PG_IMAGE = 'postgres:17-alpine'`. Clear the variable with `Remove-Item Env:BEHARDB_TEST_PG_IMAGE` to restore the default.
+
+With Docker running, use `dotnet test .\BeharDB.slnx` to run the full suite.

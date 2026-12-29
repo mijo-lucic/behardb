@@ -51,7 +51,7 @@ public class QueryTabTests
         Assert.Equal(1500, result.Rows.Count);
         Assert.Equal([1500, "n1500"], result.Rows[^1].Loaded);
         Assert.False(result.IsTruncated);
-        Assert.Equal("[1] 1,500 rows in 12 ms", tab.Messages);
+        Assert.Equal($"[1] {1500:N0} rows in 12 ms", tab.Messages);
         Assert.StartsWith("Done in", tab.StatusText);
         Assert.False(tab.IsRunning);
         Assert.Equal(1, _provider.OpenCount);
