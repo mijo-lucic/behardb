@@ -7,24 +7,28 @@
         Background="{DynamicResource BeharSurfaceRaisedBrush}"
         Width="480" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner"
-        Title="BeharDB help">
+        Title="Keyboard Shortcuts">
 
-    <StackPanel Margin="20" Spacing="14">
-        <TextBlock Text="Keyboard shortcuts" FontSize="18" FontWeight="SemiBold" />
+    <Grid Margin="20" RowDefinitions="*,Auto">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="14">
+                <TextBlock Text="Keyboard shortcuts" FontSize="18" FontWeight="SemiBold" />
 
-        <ItemsControl ItemsSource="{x:Static views:HelpDialog.Shortcuts}">
-            <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="views:ShortcutInfo">
-                    <Grid ColumnDefinitions="200,*" Margin="0,4">
-                        <TextBlock Text="{Binding Action}" />
-                        <TextBlock Grid.Column="1" Text="{Binding Keys}" TextWrapping="Wrap"
-                                   Foreground="{DynamicResource BeharTextMutedBrush}" />
-                    </Grid>
-                </DataTemplate>
-            </ItemsControl.ItemTemplate>
-        </ItemsControl>
+                <ItemsControl ItemsSource="{x:Static views:HelpDialog.Shortcuts}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="views:ShortcutInfo">
+                            <Grid ColumnDefinitions="200,*" Margin="0,4">
+                                <TextBlock Text="{Binding Action}" />
+                                <TextBlock Grid.Column="1" Text="{Binding Keys}" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource BeharTextMutedBrush}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </ScrollViewer>
 
-        <Button Content="Close" HorizontalAlignment="Right" Click="OnCloseClick" IsDefault="True" IsCancel="True" />
-    </StackPanel>
+        <Button Content="Close" HorizontalAlignment="Right" Click="OnCloseClick" IsDefault="True" IsCancel="True" Grid.Row="1" Margin="0,14,0,0" />
+    </Grid>
 
 </Window>

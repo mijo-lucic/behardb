@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using BeharDB.App.ViewModels;
 using BeharDB.App.Views;
 using BeharDB.Core;
@@ -145,6 +146,47 @@ public class RenderTests(AvaloniaTestSession avalonia)
             Save(help, $"help-{theme}.png");
             help.Close();
             return true; // makes Dispatch wait for the async body, so its failures are reported
+        }, CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task Short_dialogs_scroll_with_their_action_buttons_visible()
+    {
+        await avalonia.Session.Dispatch(() =>
+        {
+            const double availableHeight = 240;
+            var manager = new ConnectionManager(new ProviderRegistry([new FakeDatabaseProvider()]), new InMemoryProfileStore(), new InMemorySecretStore());
+            var profile = new ConnectionProfile { Name = "Orders", ProviderId = "fake" };
+            Window[] dialogs =
+            [
+                new ConnectionDialog { DataContext = new ConnectionDialogViewModel(manager) },
+                new BackupDialog { DataContext = new BackupDialogViewModel(manager, profile) },
+                new RestoreDialog { DataContext = new RestoreDialogViewModel(manager, profile) },
+                new HelpDialog(),
+            ];
+
+            foreach (var dialog in dialogs)
+            {
+                dialog.MaxHeight = availableHeight;
+                dialog.Show();
+                try
+                {
+                    Dispatcher.UIThread.RunJobs();
+                    Assert.True(dialog.ClientSize.Height <= availableHeight);
+                    var body = dialog.GetVisualDescendants().OfType<ScrollViewer>().First();
+                    Assert.True(body.Extent.Height > body.Viewport.Height);
+
+                    foreach (var button in dialog.GetVisualDescendants().OfType<Button>().Where(b => b.IsDefault || b.IsCancel))
+                    {
+                        var top = button.TranslatePoint(default, dialog)!.Value.Y;
+                        Assert.InRange(top, 0, dialog.ClientSize.Height - button.Bounds.Height);
+                    }
+                }
+                finally
+                {
+                    dialog.Close();
+                }
+            }
         }, CancellationToken.None);
     }
 
