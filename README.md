@@ -1,5 +1,7 @@
 # BeharDB
 
+[![Tests status on main](https://github.com/mijo-lucic/behardb/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/mijo-lucic/behardb/actions/workflows/tests.yml)
+
 BeharDB is a free desktop database manager for PostgreSQL on Windows. It combines a schema browser with tabs for running SQL scripts and editing table data.
 
 ## Basic features
