@@ -68,6 +68,29 @@ internal static class PostgreSqlDatabases
         return true;
     }
 
+    /// <summary>
+    /// Drops the public schema of a database when nothing is in it, as in a database just created. A schema
+    /// that holds anything, for example because the template database had objects in it, stays.
+    /// </summary>
+    public static async Task DropEmptyPublicSchemaAsync(ConnectionProfile profile, string database, CancellationToken ct)
+    {
+        var builder = new NpgsqlConnectionStringBuilder(PostgreSqlProvider.BuildConnectionString(profile with { Database = database }))
+        {
+            Pooling = false,
+        };
+        await using var connection = new NpgsqlConnection(builder.ConnectionString);
+        await connection.OpenAsync(ct);
+        try
+        {
+            // Without cascade the server refuses when anything depends on the schema.
+            await ExecuteAsync(connection, "drop schema if exists public", ct);
+        }
+        catch (PostgresException)
+        {
+            // Not empty, or not ours to drop: restore as before and let the backup's statement report it.
+        }
+    }
+
     private static async Task DropAsync(NpgsqlConnection connection, string database, CancellationToken ct)
     {
         string name = Quote(database);
