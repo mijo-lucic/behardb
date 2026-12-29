@@ -117,7 +117,21 @@ public class RenderTests(AvaloniaTestSession avalonia)
             Save(dialog, $"dialog-{theme}.png");
             dialog.Close();
 
-            // 5. Help dialog.
+            // 5. Backup and restore dialogs, the second with a restore error.
+            var profile = manager.GetProfiles()[0] with { Database = "orders" };
+            var backup = new BackupDialog { DataContext = new BackupDialogViewModel(manager, profile, new DateTime(2026, 12, 29, 11, 39, 0)) };
+            backup.Show();
+            Save(backup, $"backup-{theme}.png");
+            backup.Close();
+            var restoreViewModel = new RestoreDialogViewModel(manager, profile) { FilePath = @"C:\Users\me\dump-orders-202612291139.sql", Database = "orders_local" };
+            var restore = new RestoreDialog { DataContext = restoreViewModel };
+            restore.Show();
+            restoreViewModel.StatusText = "Restored into orders_local with 2 error(s). The first: psql:dump.sql:24: ERROR:  role \"doadmin\" does not exist";
+            restoreViewModel.IsError = true;
+            Save(restore, $"restore-{theme}.png");
+            restore.Close();
+
+            // 6. Help dialog.
             var help = new HelpDialog();
             help.Show();
             Save(help, $"help-{theme}.png");

@@ -28,6 +28,10 @@ public partial class MainWindow : Window
         {
             vm.ShowConnectionDialog = dialogVm =>
                 new ConnectionDialog { DataContext = dialogVm }.ShowDialog<ConnectionProfile?>(this);
+            vm.ShowBackupDialog = dialogVm =>
+                new BackupDialog { DataContext = dialogVm }.ShowDialog<string?>(this);
+            vm.ShowRestoreDialog = dialogVm =>
+                new RestoreDialog { DataContext = dialogVm }.ShowDialog<string?>(this);
             vm.Confirm = ConfirmAsync;
             vm.FocusSelectedTab = FocusSelectedTab;
         }

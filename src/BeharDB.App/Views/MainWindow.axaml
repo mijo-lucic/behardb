@@ -105,6 +105,13 @@
                       ItemsSource="{Binding Connections}"
                       SelectedItem="{Binding SelectedNode}"
                       DoubleTapped="OnTreeDoubleTapped">
+                <!-- Right-clicking a row selects it, so the commands act on the node under the pointer. -->
+                <TreeView.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="Backup…" Command="{Binding BackupCommand}" />
+                        <MenuItem Header="Restore…" Command="{Binding RestoreCommand}" />
+                    </ContextMenu>
+                </TreeView.ContextMenu>
                 <!-- Only while the tree has focus: Delete must keep editing text elsewhere, and F5 there runs the query. -->
                 <TreeView.KeyBindings>
                     <KeyBinding Gesture="Delete" Command="{Binding DeleteConnectionCommand}" />

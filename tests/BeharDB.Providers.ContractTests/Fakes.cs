@@ -7,7 +7,7 @@ namespace BeharDB.Providers.ContractTests;
 /// An in-memory provider for tests of the core and the UI. Its object tree is a
 /// dictionary from parent name ("" for the top level) to children.
 /// </summary>
-public sealed class FakeDatabaseProvider(string id = "fake") : IDatabaseProvider
+public sealed class FakeDatabaseProvider(string id = "fake") : IDatabaseProvider, IBackupProvider
 {
     public string Id => id;
     public string DisplayName => "Fake";
@@ -76,6 +76,37 @@ public sealed class FakeDatabaseProvider(string id = "fake") : IDatabaseProvider
         return FailWith is not null
             ? Task.FromException<ServerInfo>(FailWith)
             : Task.FromResult(new ServerInfo("Fake", "1.0"));
+    }
+
+    /// <summary>The backup requests so far, with the profile they were made for.</summary>
+    public List<(ConnectionProfile Profile, BackupRequest Request)> Backups { get; } = [];
+
+    /// <summary>The restore requests so far, with the profile they were made for.</summary>
+    public List<(ConnectionProfile Profile, RestoreRequest Request)> Restores { get; } = [];
+
+    /// <summary>What restoring returns. The default restores without errors.</summary>
+    public RestoreResult RestoreResult { get; set; } = new(0, null);
+
+    public string FileExtension(BackupFormat format) => format == BackupFormat.Archive ? ".backup" : ".sql";
+
+    public string? FindToolsDirectory() => @"C:\fake\bin";
+
+    /// <summary>Writes a small file at the requested path, or throws <see cref="FailWith"/>.</summary>
+    public async Task BackupAsync(ConnectionProfile profile, BackupRequest request, IProgress<string>? progress = null, CancellationToken ct = default)
+    {
+        Backups.Add((profile, request));
+        if (FailWith is not null)
+        {
+            throw FailWith;
+        }
+        progress?.Report("dumping");
+        await File.WriteAllTextAsync(request.FilePath, "backup", ct);
+    }
+
+    public Task<RestoreResult> RestoreAsync(ConnectionProfile profile, RestoreRequest request, IProgress<string>? progress = null, CancellationToken ct = default)
+    {
+        Restores.Add((profile, request));
+        return FailWith is not null ? Task.FromException<RestoreResult>(FailWith) : Task.FromResult(RestoreResult);
     }
 
     private sealed class Session(FakeDatabaseProvider owner) : IDbSession, IMetadataReader, IQueryExecutor, ITableWriter

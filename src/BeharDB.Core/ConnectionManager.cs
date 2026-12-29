@@ -65,5 +65,20 @@ public sealed class ConnectionManager
     public Task<ServerInfo> TestAsync(ConnectionProfile profile, CancellationToken ct = default) =>
         Providers.Get(profile.ProviderId).TestConnectionAsync(profile, ct);
 
+    /// <summary>The backup support of a profile's engine, or null when it has none.</summary>
+    public IBackupProvider? GetBackupProvider(ConnectionProfile profile) =>
+        Providers.Get(profile.ProviderId) as IBackupProvider;
+
+    /// <summary>Backs up a saved profile's database, using its stored password.</summary>
+    public Task BackupAsync(ConnectionProfile profile, BackupRequest request, IProgress<string>? progress = null, CancellationToken ct = default) =>
+        RequireBackup(profile).BackupAsync(profile with { Password = GetPassword(profile) }, request, progress, ct);
+
+    /// <summary>Restores into a database on a saved profile's server, using its stored password.</summary>
+    public Task<RestoreResult> RestoreAsync(ConnectionProfile profile, RestoreRequest request, IProgress<string>? progress = null, CancellationToken ct = default) =>
+        RequireBackup(profile).RestoreAsync(profile with { Password = GetPassword(profile) }, request, progress, ct);
+
+    private IBackupProvider RequireBackup(ConnectionProfile profile) =>
+        GetBackupProvider(profile) ?? throw new NotSupportedException($"{Providers.Get(profile.ProviderId).DisplayName} has no backup.");
+
     private static string SecretKey(ConnectionProfile profile) => $"connection/{profile.Id:N}/password";
 }
