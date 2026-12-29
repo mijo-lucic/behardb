@@ -1,4 +1,6 @@
 using System;
+using System.Threading;
+using BeharDB.App.Services;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
@@ -21,13 +23,35 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            desktop.MainWindow = new MainWindow
-            {
-                DataContext = new MainViewModel(CreateConnectionManager()),
-            };
+            var main = new MainViewModel(CreateConnectionManager(), CreateUpdater());
+            desktop.MainWindow = new MainWindow { DataContext = main };
+
+            // Look for a new version at start and then every few hours, while BeharDB runs.
+            var updates = new CancellationTokenSource();
+            desktop.MainWindow.Opened += (_, _) => _ = main.Update.RunPeriodicChecksAsync(UpdateInterval, updates.Token);
+            desktop.ShutdownRequested += (_, _) => updates.Cancel();
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    /// <summary>Where releases are published; see .github/workflows/release.yml.</summary>
+    private const string RepositoryUrl = "https://github.com/mijo-lucic/behardb";
+
+    private static readonly TimeSpan UpdateInterval = TimeSpan.FromHours(4);
+
+    /// <summary>Only an installed BeharDB updates itself; a build run from the source does not.</summary>
+    private static IAppUpdater CreateUpdater()
+    {
+        try
+        {
+            var updater = new VelopackUpdater(RepositoryUrl);
+            return updater.IsInstalled ? updater : new NoAppUpdater();
+        }
+        catch (Exception)
+        {
+            return new NoAppUpdater();
+        }
     }
 
     /// <summary>Composition root: the only place that names concrete providers and stores.</summary>

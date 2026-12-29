@@ -1,0 +1,71 @@
+name: Release
+
+# Pushing a tag such as v1.1.0 builds the installer and publishes it as a GitHub release.
+# Installed copies of BeharDB look for new releases here and offer to update.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and publish the installer
+    runs-on: windows-2025
+    timeout-minutes: 30
+    env:
+      VPK_VERSION: 1.2.161 # keep in step with the Velopack package of BeharDB.App
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Read the version from the tag
+        shell: pwsh
+        run: |
+          $version = '${{ github.ref_name }}'.TrimStart('v')
+          if ($version -notmatch '^\d+\.\d+\.\d+$') {
+            throw "Tag ${{ github.ref_name }} is not a version such as v1.1.0."
+          }
+          "VERSION=$version" >> $env:GITHUB_ENV
+
+      - name: Run unit tests
+        run: dotnet test ./BeharDB.slnx --filter 'Category!=Integration'
+
+      - name: Publish BeharDB
+        shell: pwsh
+        run: |
+          dotnet publish ./src/BeharDB.App/BeharDB.App.csproj -c Release -r win-x64 --self-contained false `
+            -p:Version=$env:VERSION -p:DebugType=None -o publish
+          # Native debug symbols of SkiaSharp and HarfBuzz: about 100 MB that BeharDB does not need.
+          Remove-Item publish/*.pdb
+
+      - name: Install vpk
+        run: dotnet tool install -g vpk --version ${{ env.VPK_VERSION }}
+
+      - name: Download the previous release, for a small delta update
+        # The first release has none.
+        continue-on-error: true
+        run: vpk download github --repoUrl ${{ github.server_url }}/${{ github.repository }} --token ${{ secrets.GITHUB_TOKEN }} --outputDir releases
+
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          # Without the .NET 10 desktop runtime on the machine, Setup.exe installs it first.
+          vpk pack --packId BeharDB --packVersion $env:VERSION --packDir publish --mainExe BeharDB.App.exe `
+            --packTitle BeharDB --packAuthors BeharDB --icon src/BeharDB.App/Assets/behardb.ico `
+            --framework net10.0-x64-desktop --outputDir releases
+
+      - name: Publish the GitHub release
+        shell: pwsh
+        run: |
+          vpk upload github --repoUrl ${{ github.server_url }}/${{ github.repository }} --token ${{ secrets.GITHUB_TOKEN }} `
+            --outputDir releases --tag ${{ github.ref_name }} --releaseName "BeharDB $env:VERSION" --publish

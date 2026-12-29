@@ -109,6 +109,14 @@ public class RenderTests(AvaloniaTestSession avalonia)
             Save(window, $"main-table-error-{theme}.png");
             window.Close();
 
+            // 3b. The banner of a downloaded update.
+            var updated = new MainViewModel(manager, new ReadyUpdater());
+            await updated.Update.CheckInBackgroundAsync();
+            var updatedWindow = new MainWindow { DataContext = updated };
+            updatedWindow.Show();
+            Save(updatedWindow, $"main-update-{theme}.png");
+            updatedWindow.Close();
+
             // 4. Connection dialog with an error message.
             var dialogViewModel = new ConnectionDialogViewModel(manager) { Name = "Orders (dev)", Port = "abc" };
             dialogViewModel.SaveCommand.Execute(null);
@@ -138,6 +146,15 @@ public class RenderTests(AvaloniaTestSession avalonia)
             help.Close();
             return true; // makes Dispatch wait for the async body, so its failures are reported
         }, CancellationToken.None);
+    }
+
+    private sealed class ReadyUpdater : BeharDB.App.Services.IAppUpdater
+    {
+        public bool IsInstalled => true;
+        public string CurrentVersion => "1.0.0";
+        public Task<string?> CheckAsync(CancellationToken ct = default) => Task.FromResult<string?>("1.1.0");
+        public Task DownloadAsync(CancellationToken ct = default) => Task.CompletedTask;
+        public void ApplyAndRestart() { }
     }
 
     private static void Save(Window window, string fileName)
