@@ -1,0 +1,45 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    name: Unit tests
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+      - name: Run unit and provider contract tests
+        run: dotnet test ./BeharDB.slnx --filter 'Category!=Integration'
+
+  postgres-integration:
+    name: PostgreSQL integration tests
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+      - name: Run PostgreSQL integration tests
+        run: |
+          # Expose the runner's PostgreSQL 18 client tools for backup and restore tests.
+          pg_bin=/usr/lib/postgresql/18/bin
+          for tool in pg_dump pg_restore psql; do
+            "$pg_bin/$tool" --version
+          done
+          export PATH="$pg_bin:$PATH"
+          dotnet test ./tests/BeharDB.Providers.PostgreSql.Tests/BeharDB.Providers.PostgreSql.Tests.csproj --filter 'Category=Integration'
