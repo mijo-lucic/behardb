@@ -1,0 +1,52 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:BeharDB.App.ViewModels"
+        x:Class="BeharDB.App.Views.RestoreDialog"
+        x:DataType="vm:RestoreDialogViewModel"
+        Icon="/Assets/behardb.ico"
+        Background="{DynamicResource BeharSurfaceRaisedBrush}"
+        Width="560" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner"
+        Title="Restore">
+
+    <StackPanel Margin="20" Spacing="14">
+        <Grid ColumnDefinitions="110,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="8" ColumnSpacing="8"
+              IsEnabled="{Binding IsIdle}">
+            <TextBlock Grid.Row="0" Text="Connection" VerticalAlignment="Center" />
+            <TextBlock Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding ConnectionText}"
+                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+
+            <TextBlock Grid.Row="1" Text="Backup file" VerticalAlignment="Center" />
+            <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding FilePath}" PlaceholderText="A .sql or .backup file" />
+            <Button Grid.Row="1" Grid.Column="2" Content="Browse…" Command="{Binding BrowseFileCommand}" />
+
+            <TextBlock Grid.Row="2" Text="Into database" VerticalAlignment="Center" />
+            <TextBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Database}"
+                     ToolTip.Tip="A database on the same server. It must exist; an empty one is best." />
+
+            <CheckBox Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" IsChecked="{Binding SkipOwnership}"
+                      Content="Leave out owners and privileges"
+                      ToolTip.Tip="For compressed archives. A SQL script restores them as it was backed up." />
+
+            <TextBlock Grid.Row="4" Text="Client tools" VerticalAlignment="Center" />
+            <TextBox Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding ToolsDirectory}"
+                     PlaceholderText="Folder of pg_restore.exe and psql.exe" />
+        </Grid>
+
+        <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" MinHeight="20" MaxHeight="120"
+                   Classes.error="{Binding IsError}">
+            <TextBlock.Styles>
+                <Style Selector="TextBlock.error">
+                    <Setter Property="Foreground" Value="{DynamicResource BeharDangerBrush}" />
+                </Style>
+            </TextBlock.Styles>
+        </TextBlock>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button Content="Restore" Classes="accent" Command="{Binding RestoreCommand}" IsDefault="True"
+                    IsEnabled="{Binding IsIdle}" ToolTip.Tip="Restore (Enter)" />
+            <Button Content="{Binding CancelText}" Command="{Binding CancelCommand}" IsCancel="True" />
+        </StackPanel>
+    </StackPanel>
+
+</Window>

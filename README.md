@@ -10,6 +10,7 @@ BeharDB is a free desktop database manager for PostgreSQL on Windows. It combine
 - **Data grid** — Browse 500 rows per page, click a column header to sort, or filter with a SQL condition such as `id > 100`.
 - **SQL preview** — View and modify the query behind the grid. The grid refreshes automatically when you pause typing, and custom query results are read-only.
 - **Row editing** — Enable edit mode on a table with a primary key to add, update, or delete rows. Discard pending changes or save them together in one transaction.
+- **Backup and restore** — Right-click a connection and choose **Backup…** to save its database as a SQL script or a compressed archive, named `dump-<database>-<date>` in your user folder by default. **Restore…** loads such a file into an existing database on the same server, for example an empty local one. BeharDB uses PostgreSQL's own `pg_dump`, `pg_restore`, and `psql` instead of shipping them: it finds them on `PATH` or under `C:\Program Files\PostgreSQL`, and `pg_dump` must be the same major version as the server or newer.
 
 ## Getting Started
 

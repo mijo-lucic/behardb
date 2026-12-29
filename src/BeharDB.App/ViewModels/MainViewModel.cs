@@ -32,6 +32,8 @@ public partial class MainViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(RefreshCommand))]
     [NotifyCanExecuteChangedFor(nameof(NewQueryCommand))]
     [NotifyCanExecuteChangedFor(nameof(OpenTableDataCommand))]
+    [NotifyCanExecuteChangedFor(nameof(BackupCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RestoreCommand))]
     public partial TreeNodeViewModel? SelectedNode { get; set; }
 
     [ObservableProperty]
@@ -219,6 +221,50 @@ public partial class MainViewModel : ViewModelBase
 
     [RelayCommand(CanExecute = nameof(HasSelectedNode))]
     private Task RefreshAsync() => SelectedNode?.RefreshAsync() ?? Task.CompletedTask;
+
+    /// <summary>Set by the view: shows the backup dialog and returns a line for the status bar, or null.</summary>
+    public Func<BackupDialogViewModel, Task<string?>>? ShowBackupDialog { get; set; }
+
+    /// <summary>Set by the view: shows the restore dialog and returns a line for the status bar, or null.</summary>
+    public Func<RestoreDialogViewModel, Task<string?>>? ShowRestoreDialog { get; set; }
+
+    private bool CanBackup => ConnectionOfSelection is { } c && _manager.GetBackupProvider(c.Profile) is not null;
+
+    /// <summary>Backs up the database of the selected connection to a file.</summary>
+    [RelayCommand(CanExecute = nameof(CanBackup))]
+    private async Task BackupAsync()
+    {
+        if (ConnectionOfSelection is not { } connection || ShowBackupDialog is null)
+        {
+            return;
+        }
+
+        var dialog = new BackupDialogViewModel(_manager, connection.Profile) { Confirm = Confirm };
+        if (await ShowBackupDialog(dialog) is { } message)
+        {
+            StatusText = message;
+        }
+    }
+
+    /// <summary>Restores a backup file into a database on the server of the selected connection.</summary>
+    [RelayCommand(CanExecute = nameof(CanBackup))]
+    private async Task RestoreAsync()
+    {
+        if (ConnectionOfSelection is not { } connection || ShowRestoreDialog is null)
+        {
+            return;
+        }
+
+        var dialog = new RestoreDialogViewModel(_manager, connection.Profile) { Confirm = Confirm };
+        if (await ShowRestoreDialog(dialog) is { } message)
+        {
+            StatusText = message;
+            if (connection.IsConnected)
+            {
+                await connection.RefreshAsync();
+            }
+        }
+    }
 
     private ConnectionNodeViewModel CreateNode(ConnectionProfile profile) =>
         new(profile, _manager, text => StatusText = text);

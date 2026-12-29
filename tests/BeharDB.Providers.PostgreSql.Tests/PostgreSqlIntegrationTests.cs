@@ -441,3 +441,87 @@ public class PostgreSqlIntegrationTests(PostgreSqlFixture fixture)
         await running;
     }
 }
+
+[Collection(PostgreSqlCollection.Name)]
+[Trait("Category", "Integration")]
+public class PostgreSqlBackupIntegrationTests(PostgreSqlFixture fixture)
+{
+    [Theory]
+    [InlineData(BackupFormat.PlainSql)]
+    [InlineData(BackupFormat.Archive)]
+    public async Task Backup_restores_into_a_new_database(BackupFormat format)
+    {
+        // Needs pg_dump on this machine, as new as the test server; otherwise there is nothing to test.
+        var provider = fixture.Provider;
+        var info = await provider.TestConnectionAsync(fixture.Profile);
+        var tools = PostgreSqlBackup.FindTools(null);
+        if (tools.Count == 0 || tools[0].Major < Version.Parse(info.Version).Major)
+        {
+            return;
+        }
+
+        string table = $"backup_{format}".ToLowerInvariant();
+        string target = $"restored_{format}".ToLowerInvariant();
+        await using (var session = await fixture.OpenSessionAsync())
+        {
+            await session.Queries.RunAsync($"drop table if exists {table}; create table {table} (id int primary key, name text)");
+            await session.Queries.RunAsync($"insert into {table} values (1, 'one'), (2, 'two')");
+            await session.Queries.RunAsync($"drop database if exists {target}");
+            await session.Queries.RunAsync($"create database {target}");
+        }
+
+        string file = Path.Combine(Path.GetTempPath(), $"behardb-{Guid.NewGuid():N}{provider.FileExtension(format)}");
+        try
+        {
+            var lines = new List<string>();
+            await provider.BackupAsync(fixture.Profile, new BackupRequest(file, format) { SkipOwnership = true }, new SyncProgress(lines));
+            Assert.True(new FileInfo(file).Length > 0);
+            Assert.False(File.Exists(file + ".partial"));
+            Assert.NotEmpty(lines);
+
+            var result = await provider.RestoreAsync(fixture.Profile, new RestoreRequest(file, target) { SkipOwnership = true });
+            Assert.True(result.ErrorCount == 0, result.FirstError);
+
+            await using var restored = await provider.OpenSessionAsync(fixture.Profile with { Database = target });
+            var events = await restored.Queries.RunAsync($"select count(*) from {table}");
+            Assert.Equal(2L, Assert.IsType<RowBatch>(events[1]).Rows[0][0]);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Fact]
+    public async Task Failed_backup_leaves_no_file()
+    {
+        if (PostgreSqlBackup.FindTools(null).Count == 0)
+        {
+            return;
+        }
+        var info = await fixture.Provider.TestConnectionAsync(fixture.Profile);
+        if (PostgreSqlBackup.FindTools(null)[0].Major < Version.Parse(info.Version).Major)
+        {
+            return;
+        }
+        // pg_dump connects, then cannot open its output file.
+        string file = Path.Combine(Path.GetTempPath(), $"behardb-{Guid.NewGuid():N}", "missing-folder.sql");
+
+        var ex = await Assert.ThrowsAsync<BackupException>(() => fixture.Provider.BackupAsync(
+            fixture.Profile, new BackupRequest(file, BackupFormat.PlainSql)));
+
+        Assert.Contains("pg_dump", ex.Message);
+        Assert.False(File.Exists(file));
+    }
+
+    private sealed class SyncProgress(List<string> lines) : IProgress<string>
+    {
+        public void Report(string value)
+        {
+            lock (lines)
+            {
+                lines.Add(value);
+            }
+        }
+    }
+}
