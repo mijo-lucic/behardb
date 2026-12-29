@@ -154,6 +154,18 @@
                     <KeyBinding Gesture="Enter" Command="{Binding OpenTableDataCommand}" />
                 </TreeView.KeyBindings>
                 <TreeView.Styles>
+                    <!-- The theme's chevron takes a click on its 8 px only. A 20 px box around the same 8 px chevron
+                         takes it from beside the icon too. It reaches 6 px into the margins on either side, so the
+                         layout does not change. -->
+                    <Style Selector="TreeViewItem /template/ ToggleButton#PART_ExpandCollapseChevron">
+                        <Setter Property="Width" Value="20" />
+                        <Setter Property="Height" Value="20" />
+                        <Setter Property="Margin" Value="-6,0" />
+                    </Style>
+                    <Style Selector="TreeViewItem /template/ ToggleButton#PART_ExpandCollapseChevron /template/ Path#ChevronPath">
+                        <!-- The same 8 px room as before, so the theme lays the chevron out exactly as it did. -->
+                        <Setter Property="Margin" Value="6" />
+                    </Style>
                     <Style Selector="TreeViewItem" x:DataType="vm:TreeNodeViewModel">
                         <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
                     </Style>
