@@ -42,6 +42,87 @@ public class PostgreSqlIntegrationTests(PostgreSqlFixture fixture)
     // ---- query ----
 
     [Fact]
+    public async Task Completion_functions_follow_visibility_and_include_overloads_without_procedures()
+    {
+        await using var session = await fixture.OpenSessionAsync();
+        var catalog = Assert.IsAssignableFrom<ICompletionMetadata>(session.Metadata);
+        foreach (string sql in new[]
+        {
+            "create schema fn_suggestions",
+            "create function fn_suggestions.\"Get Total\"(i int) returns int language sql as 'select i'",
+            "create function fn_suggestions.\"Get Total\"(s text) returns text language sql as 'select s'",
+            "create procedure fn_suggestions.proc() language sql as 'select 1'"
+        })
+            Assert.IsType<StatementCompleted>((await session.Queries.RunAsync(sql))[^1]);
+
+        var visible = await catalog.GetCompletionFunctionsAsync(null, default);
+        Assert.DoesNotContain(visible, f => f.Schema == "fn_suggestions");
+        Assert.Contains(visible, f => f.Name == "count" && f.HasArguments);
+        Assert.Contains(visible, f => f.Name == "now" && !f.HasArguments);
+        Assert.Contains(visible, f => f.Name == "row_number");
+        Assert.Contains(visible, f => f.Name == "generate_series" && f.ReturnsSet);
+
+        var specific = await catalog.GetCompletionFunctionsAsync("fn_suggestions", default);
+        Assert.Equal(2, specific.Count);
+        Assert.All(specific, f =>
+        {
+            Assert.Equal("Get Total", f.Name);
+            Assert.True(f.RequiresQuotes);
+        });
+        Assert.Contains(specific, f => f.Signature == "Get Total(i integer) → integer");
+        Assert.Empty(await catalog.GetCompletionFunctionsAsync("bad' schema", default));
+    }
+
+    [Fact]
+    public async Task Completion_reads_committed_catalog_on_a_separate_connection_while_query_runs()
+    {
+        var profile = fixture.Profile with
+        {
+            Options = new Dictionary<string, string> { ["Search Path"] = "suggest_b,suggest_a,public" }
+        };
+        await using var session = await fixture.Provider.OpenSessionAsync(profile);
+        var catalog = Assert.IsAssignableFrom<ICompletionMetadata>(session.Metadata);
+        var queries = session.Queries;
+        foreach (string sql in new[]
+        {
+            "create schema suggest_a", "create schema suggest_b",
+            "create table suggest_a.orders (id int)",
+            "create table suggest_b.orders (\"Order ID\" int)",
+            "create view suggest_b.v as select * from suggest_b.orders",
+            "create materialized view suggest_b.mv as select * from suggest_b.orders"
+        })
+        {
+            Assert.IsType<StatementCompleted>((await queries.RunAsync(sql))[^1]);
+        }
+
+        var path = await catalog.GetSearchPathAsync(default);
+        Assert.Equal(["suggest_b", "suggest_a"], path.Where(n => n.StartsWith("suggest_")));
+        var schemas = await catalog.GetChildrenAsync(null);
+        var ordersA = Assert.Single(await catalog.GetChildrenAsync(schemas.Single(s => s.Name == "suggest_a")));
+        Assert.Equal(["id"], await catalog.GetCompletionColumnsAsync(ordersA, default));
+        var running = queries.RunAsync("select pg_sleep(30)");
+        await Task.Delay(200);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        try
+        {
+            var relations = await catalog.GetChildrenAsync(schemas.Single(s => s.Name == "suggest_b"), timeout.Token);
+            Assert.Contains(await catalog.GetCompletionFunctionsAsync("pg_catalog", timeout.Token), f => f.Name == "sum");
+            Assert.Contains(relations, r => r.Kind == DbObjectKind.View);
+            Assert.Contains(relations, r => r.Kind == DbObjectKind.MaterializedView);
+            foreach (var relation in relations)
+                Assert.Equal(["Order ID"], await catalog.GetCompletionColumnsAsync(relation, timeout.Token));
+            Assert.False(running.IsCompleted);
+        }
+        finally
+        {
+            await queries.CancelAsync();
+        }
+        Assert.Equal("57014", Assert.IsType<QueryFailed>(Assert.Single(await running)).SqlState);
+        await queries.RunAsync("alter table suggest_a.orders add column customer_id int");
+        Assert.Equal(["id", "customer_id"], await catalog.GetCompletionColumnsAsync(ordersA, default));
+    }
+
+    [Fact]
     public async Task Select_streams_columns_then_rows_then_completion()
     {
         await using var session = await fixture.OpenSessionAsync();

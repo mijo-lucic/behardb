@@ -2,6 +2,7 @@ using System;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using BeharDB.App.ViewModels;
 
 namespace BeharDB.App.Views;
@@ -9,12 +10,15 @@ namespace BeharDB.App.Views;
 public partial class QueryTabView : UserControl, ITabView
 {
     private QueryTabViewModel? _viewModel;
+    private SqlCompletionController? _completion;
 
     public QueryTabView()
     {
         InitializeComponent();
 
         SqlHighlighting.Install(Editor);
+        AttachedToVisualTree += (_, _) => AttachCompletion();
+        DetachedFromVisualTree += (_, _) => DetachCompletion();
 
         // The editor is not bindable: copy its text to the view model as it changes.
         Editor.TextChanged += (_, _) =>
@@ -32,9 +36,22 @@ public partial class QueryTabView : UserControl, ITabView
 
     public void FocusContent() => Editor.TextArea.Focus();
 
+    private void AttachCompletion()
+    {
+        if (_viewModel != null && this.IsAttachedToVisualTree())
+            _completion ??= new SqlCompletionController(Editor, _viewModel, CompletionHint);
+    }
+
+    private void DetachCompletion()
+    {
+        _completion?.Dispose();
+        _completion = null;
+    }
+
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
+        DetachCompletion();
 
         if (_viewModel is not null)
         {
@@ -48,11 +65,17 @@ public partial class QueryTabView : UserControl, ITabView
             Editor.Text = viewModel.SqlText;
             viewModel.GetSelectedText = () => Editor.SelectedText;
             _viewModel = viewModel;
+            AttachCompletion();
         }
     }
 
     private void OnPreviewKeyDown(object? sender, KeyEventArgs e)
     {
+        if (_completion?.HandleKey(e) == true)
+        {
+            e.Handled = true;
+            return;
+        }
         bool run = e.Key == Key.F5 || (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.Control);
         if (run && _viewModel is { } viewModel)
         {

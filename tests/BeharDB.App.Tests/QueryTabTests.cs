@@ -206,6 +206,39 @@ public class QueryTabTests
     // ---- tabs in the main window ----
 
     [Fact]
+    public async Task Completion_tracks_the_original_connection_and_invalidates_on_refresh_run_and_disconnect()
+    {
+        _provider.Dialect = new BeharDB.Providers.PostgreSql.PostgreSqlDialect();
+        _manager.Save(new ConnectionProfile { Name = "other", ProviderId = "fake" });
+        var main = new MainViewModel(_manager);
+        var node = (ConnectionNodeViewModel)main.Connections[0];
+        main.SelectedNode = node;
+        main.NewQueryCommand.Execute(null);
+        var first = (QueryTabViewModel)main.SelectedTab!;
+        main.SelectedNode = main.Connections[1];
+        await main.SelectedNode.EnsureLoadedAsync();
+        Assert.False(first.GetCompletionService()!.HasCatalog);
+        Assert.Equal(1, _provider.OpenCount);
+        await node.EnsureLoadedAsync();
+        var borrowed = Assert.IsType<SqlCompletionService>(first.GetCompletionService());
+        Assert.True(borrowed.HasCatalog);
+        main.SelectedNode = node;
+        await main.RefreshCommand.ExecuteAsync(null);
+        Assert.NotSame(borrowed, first.GetCompletionService());
+        main.NewQueryCommand.Execute(null);
+        var other = (QueryTabViewModel)main.SelectedTab!;
+        var cached = other.GetCompletionService();
+        first.SqlText = "select 1";
+        await first.RunCommand.ExecuteAsync(null);
+        Assert.NotSame(cached, other.GetCompletionService());
+        await node.DisconnectAsync();
+        Assert.False(other.GetCompletionService()!.HasCatalog);
+        Assert.True(first.GetCompletionService()!.HasCatalog); // still has its own execution session
+        await node.EnsureLoadedAsync();
+        Assert.True(other.GetCompletionService()!.HasCatalog);
+    }
+
+    [Fact]
     public async Task New_query_opens_a_tab_on_the_connection_of_the_selected_node()
     {
         _provider.Tree[""] = [new DbObjectNode(DbObjectKind.Schema, "public")];

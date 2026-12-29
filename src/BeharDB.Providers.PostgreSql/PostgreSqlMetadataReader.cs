@@ -8,7 +8,7 @@ namespace BeharDB.Providers.PostgreSql;
 /// so browsing works while a query runs on the session connection. Keys and columns are read
 /// on the session connection, so that a tab showing a table needs only that one.
 /// </summary>
-internal sealed class PostgreSqlMetadataReader : IMetadataReader
+internal sealed class PostgreSqlMetadataReader : ICompletionMetadata
 {
     private const string SchemasSql = """
         select nspname
@@ -23,6 +23,22 @@ internal sealed class PostgreSqlMetadataReader : IMetadataReader
         join pg_catalog.pg_namespace n on n.oid = c.relnamespace
         where n.nspname = $1 and c.relkind in ('r', 'p', 'v', 'm')
         order by c.relname
+        """;
+
+    private const string FunctionsSql = """
+        select n.nspname, p.proname, p.pronargs > 0, p.proretset,
+               pg_catalog.quote_ident(p.proname) <> p.proname,
+               pg_catalog.pg_get_function_identity_arguments(p.oid),
+               pg_catalog.pg_get_function_result(p.oid)
+        from pg_catalog.pg_proc p
+        join pg_catalog.pg_namespace n on n.oid = p.pronamespace
+        where p.prokind in ('f', 'a', 'w')
+          and p.prorettype not in ('pg_catalog.trigger'::regtype, 'pg_catalog.event_trigger'::regtype)
+          and case when $1::text = '' then pg_catalog.pg_function_is_visible(p.oid)
+                   else n.nspname = $1 end
+          and pg_catalog.has_schema_privilege(n.oid, 'USAGE')
+          and pg_catalog.has_function_privilege(p.oid, 'EXECUTE')
+        order by n.nspname, p.proname, p.pronargs, p.oid
         """;
 
     private const string PrimaryKeySql = """
@@ -88,6 +104,49 @@ internal sealed class PostgreSqlMetadataReader : IMetadataReader
         }
 
         return nodes;
+    }
+
+    public async Task<IReadOnlyList<CompletionFunction>> GetCompletionFunctionsAsync(string? schema, CancellationToken ct)
+    {
+        await using var command = _dataSource.CreateCommand(FunctionsSql);
+        command.Parameters.Add(new NpgsqlParameter { Value = schema ?? "" });
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        var functions = new List<CompletionFunction>();
+        while (await reader.ReadAsync(ct))
+        {
+            string name = reader.GetString(1);
+            string signature = $"{name}({reader.GetString(5)}) → {reader.GetString(6)}";
+            functions.Add(new(name, reader.GetString(0), signature, reader.GetBoolean(2),
+                reader.GetBoolean(3), reader.GetBoolean(4)));
+        }
+        return functions;
+    }
+
+    public async Task<IReadOnlyList<string>> GetSearchPathAsync(CancellationToken ct)
+    {
+        await using var command = _dataSource.CreateCommand("select unnest(pg_catalog.current_schemas(true))");
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        var path = new List<string>();
+        while (await reader.ReadAsync(ct))
+        {
+            path.Add(reader.GetString(0));
+        }
+        return path;
+    }
+
+    public async Task<IReadOnlyList<string>> GetCompletionColumnsAsync(DbObjectNode relation, CancellationToken ct)
+    {
+        // The editor may be executing on _connection, or inside an explicit transaction.
+        await using var command = _dataSource.CreateCommand(ColumnsSql);
+        command.Parameters.Add(new NpgsqlParameter { Value = relation.Schema });
+        command.Parameters.Add(new NpgsqlParameter { Value = relation.Name });
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        var columns = new List<string>();
+        while (await reader.ReadAsync(ct))
+        {
+            columns.Add(reader.GetString(0));
+        }
+        return columns;
     }
 
     public async Task<IReadOnlyList<string>> GetPrimaryKeyAsync(DbObjectNode table, CancellationToken ct = default)

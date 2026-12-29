@@ -18,12 +18,47 @@ public sealed partial class QueryTabViewModel : TabViewModel
 {
     private bool _cancelRequested;
 
+    private readonly SessionNodeViewModel? _connection;
+    private SqlCompletionService? _completion;
+
+    internal QueryTabViewModel(string title, SessionNodeViewModel connection, ConnectionManager manager)
+        : this(title, connection.Profile, manager)
+    {
+        _connection = connection;
+        connection.CatalogChanged += InvalidateCompletion;
+    }
+
     public QueryTabViewModel(string title, ConnectionProfile profile, ConnectionManager manager)
         : base(title, profile, manager)
     {
         SqlText = "";
         Messages = "";
         StatusText = $"Not connected. Run a statement to connect to {profile.Name}.";
+    }
+
+    public event Action? CompletionInvalidated;
+
+    // Only borrow an already connected reader. The tree selection may now be on another database.
+    public SqlCompletionService? GetCompletionService()
+    {
+        var metadata = Session is null ? _connection?.CompletionMetadata : Session.Metadata as ICompletionMetadata;
+        if (Manager.Providers.Get(Profile.ProviderId).Dialect is not ICompletionDialect dialect) return null;
+        if (_completion != null && _completion.HasCatalog != (metadata != null)) InvalidateCompletion();
+        return _completion ??= new SqlCompletionService(dialect, metadata);
+    }
+
+    private void InvalidateCompletion()
+    {
+        CompletionInvalidated?.Invoke();
+        _completion?.Dispose();
+        _completion = null;
+    }
+
+    public override async ValueTask DisposeAsync()
+    {
+        if (_connection != null) _connection.CatalogChanged -= InvalidateCompletion;
+        InvalidateCompletion();
+        await base.DisposeAsync();
     }
 
     /// <summary>Rows kept per result set; loading stops there and the statement is cancelled.</summary>
@@ -80,11 +115,13 @@ public sealed partial class QueryTabViewModel : TabViewModel
 
         try
         {
-            if (Session is null)
+            bool firstUse = Session is null;
+            if (firstUse)
             {
                 StatusText = $"Connecting to {Profile.Name}…";
             }
             var session = await GetSessionAsync();
+            if (firstUse) InvalidateCompletion();
             StatusText = "Running…";
 
             var dialect = Manager.Providers.Get(Profile.ProviderId).Dialect;
@@ -163,10 +200,14 @@ public sealed partial class QueryTabViewModel : TabViewModel
             // the next run reconnects.
             Log($"Error: {ex.Message}");
             StatusText = "Connection failed.";
+            InvalidateCompletion();
             await DropSessionAsync();
         }
         finally
         {
+            // A partially successful script can also have changed the catalog.
+            if (_connection != null) _connection.InvalidateCatalog();
+            else InvalidateCompletion();
             IsRunning = false;
         }
     }

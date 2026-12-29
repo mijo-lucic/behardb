@@ -75,17 +75,17 @@ public partial class MainViewModel : ViewModelBase
     private bool CanOpenQuery => ConnectionOfSelection is not null;
 
     /// <summary>
-    /// The profile to open sessions with for a tree node: that of the database it is in, when its
+    /// The session node for a tree item: that of the database it is in, when its
     /// connection lists every database, or else the connection's own.
     /// </summary>
-    private ConnectionProfile? ProfileOf(TreeNodeViewModel? node)
+    private SessionNodeViewModel? SessionOf(TreeNodeViewModel? node)
     {
         if (ConnectionOf(node) is not { } connection)
         {
             return null;
         }
         var database = connection.Databases.FirstOrDefault(d => Contains(d, node!));
-        return (database ?? (SessionNodeViewModel)connection).Profile;
+        return database ?? (SessionNodeViewModel)connection;
     }
 
     private static bool Contains(TreeNodeViewModel root, TreeNodeViewModel node) =>
@@ -95,13 +95,13 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand(CanExecute = nameof(CanOpenQuery))]
     private void NewQuery()
     {
-        if (ConnectionOfSelection is not { } connection || ProfileOf(SelectedNode) is not { } profile)
+        if (ConnectionOfSelection is not { } connection || SessionOf(SelectedNode) is not { } session)
         {
             return;
         }
 
-        string name = connection.ShowsAllDatabases ? $"{profile.Database}" : connection.Profile.Name;
-        var tab = new QueryTabViewModel($"{name} {++_tabCounter}", profile, _manager);
+        string name = connection.ShowsAllDatabases ? $"{session.Profile.Database}" : connection.Profile.Name;
+        var tab = new QueryTabViewModel($"{name} {++_tabCounter}", session, _manager);
         AddTab(tab);
     }
 
@@ -112,7 +112,7 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand(CanExecute = nameof(CanOpenTableData))]
     private void OpenTableData(TreeNodeViewModel? node)
     {
-        if ((node ?? SelectedNode) is not ObjectNodeViewModel { HasRows: true } table || ProfileOf(table) is not { } profile)
+        if ((node ?? SelectedNode) is not ObjectNodeViewModel { HasRows: true } table || SessionOf(table)?.Profile is not { } profile)
         {
             return;
         }
@@ -256,7 +256,11 @@ public partial class MainViewModel : ViewModelBase
     private Task DisconnectAsync() => SelectedConnection?.DisconnectAsync() ?? Task.CompletedTask;
 
     [RelayCommand(CanExecute = nameof(HasSelectedNode))]
-    private Task RefreshAsync() => SelectedNode?.RefreshAsync() ?? Task.CompletedTask;
+    private Task RefreshAsync()
+    {
+        SessionOf(SelectedNode)?.InvalidateCatalog();
+        return SelectedNode?.RefreshAsync() ?? Task.CompletedTask;
+    }
 
     /// <summary>Set by the view: shows the backup dialog and returns a line for the status bar, or null.</summary>
     public Func<BackupDialogViewModel, Task<string?>>? ShowBackupDialog { get; set; }
@@ -270,7 +274,7 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand(CanExecute = nameof(CanBackup))]
     private async Task BackupAsync()
     {
-        if (ProfileOf(SelectedNode) is not { } profile || ShowBackupDialog is null)
+        if (SessionOf(SelectedNode)?.Profile is not { } profile || ShowBackupDialog is null)
         {
             return;
         }
@@ -286,7 +290,7 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand(CanExecute = nameof(CanBackup))]
     private async Task RestoreAsync()
     {
-        if (ConnectionOfSelection is not { } connection || ProfileOf(SelectedNode) is not { } profile || ShowRestoreDialog is null)
+        if (ConnectionOfSelection is not { } connection || SessionOf(SelectedNode)?.Profile is not { } profile || ShowRestoreDialog is null)
         {
             return;
         }
@@ -294,6 +298,7 @@ public partial class MainViewModel : ViewModelBase
         // Into the selected database by default; the connection's own profile carries the server and the password.
         var dialog = new RestoreDialogViewModel(_manager, profile) { Confirm = Confirm };
         string? message = await ShowRestoreDialog(dialog);
+        if (message is not null || dialog.ReplacedDatabase) connection.InvalidateCatalog();
         if (connection.IsConnected && (message is not null || dialog.ReplacedDatabase))
         {
             if (connection.ShowsAllDatabases)

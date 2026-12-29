@@ -3,7 +3,7 @@ using BeharDB.Providers.Abstractions;
 
 namespace BeharDB.Providers.PostgreSql;
 
-public sealed class PostgreSqlDialect : ISqlDialect
+public sealed partial class PostgreSqlDialect : ICompletionDialect
 {
     internal static readonly PostgreSqlDialect Instance = new();
 
@@ -119,11 +119,19 @@ public sealed class PostgreSqlDialect : ISqlDialect
         }
     }
 
-    private static int SkipQuoted(string s, int i, char quote)
+    private static int SkipQuoted(string s, int i, char quote) => SkipQuoted(s, i, quote, false, out _);
+
+    private static int SkipQuoted(string s, int i, char quote, bool escapes, out bool closed)
     {
+        closed = false;
         i++;
         while (i < s.Length)
         {
+            if (escapes && s[i] == '\\' && i + 1 < s.Length)
+            {
+                i += 2;
+                continue;
+            }
             if (s[i] == quote)
             {
                 if (i + 1 < s.Length && s[i + 1] == quote)
@@ -131,6 +139,7 @@ public sealed class PostgreSqlDialect : ISqlDialect
                     i += 2; // doubled quote is an escaped quote
                     continue;
                 }
+                closed = true;
                 return i + 1;
             }
             i++;
@@ -138,7 +147,9 @@ public sealed class PostgreSqlDialect : ISqlDialect
         return s.Length;
     }
 
-    private static int SkipBlockComment(string s, int i)
+    private static int SkipBlockComment(string s, int i) => SkipBlockComment(s, i, out _);
+
+    private static int SkipBlockComment(string s, int i, out bool closed)
     {
         int depth = 1;
         i += 2;
@@ -159,6 +170,7 @@ public sealed class PostgreSqlDialect : ISqlDialect
                 i++;
             }
         }
+        closed = depth == 0;
         return i;
     }
 

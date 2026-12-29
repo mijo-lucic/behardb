@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\BeharDB.Core\BeharDB.Core.csproj" />
+    <ProjectReference Include="..\..\src\BeharDB.Providers.PostgreSql\BeharDB.Providers.PostgreSql.csproj" />
     <ProjectReference Include="..\..\src\BeharDB.Providers.Abstractions\BeharDB.Providers.Abstractions.csproj" />
     <ProjectReference Include="..\BeharDB.Providers.ContractTests\BeharDB.Providers.ContractTests.csproj" />
   </ItemGroup>

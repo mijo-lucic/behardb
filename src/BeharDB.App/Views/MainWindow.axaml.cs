@@ -38,6 +38,19 @@ public partial class MainWindow : Window
         }
     }
 
+    // Window key bindings run before the editor can dismiss its completion popup.
+    // Give focused controls first use of Escape and stop the tab only if it bubbles up.
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (!e.Handled && e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None &&
+            DataContext is MainViewModel { SelectedTab.StopCommand: { } stop } && stop.CanExecute(null))
+        {
+            e.Handled = true;
+            stop.Execute(null);
+        }
+    }
+
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);

@@ -9,6 +9,7 @@ BeharDB is a free desktop database manager for PostgreSQL on Windows. It combine
 - **Connection profiles** — Test, save, and manage PostgreSQL connections. BeharDB stores profiles locally and encrypts saved passwords with Windows DPAPI for the current user.
 - **Object browser** — Expand a connection to explore schemas, tables, views, and materialized views. Double-click a table or view to open its rows.
 - **SQL editor** — Write SQL with syntax highlighting. Run a whole script or just the selected text, cancel a running query, and inspect result sets, row counts, execution times, and errors.
+- **IntelliSense** — Press `Ctrl+Space` in a query tab for SQL keywords, PostgreSQL functions, schemas, tables, views, CTEs and columns. Suggestions also appear after a qualifying dot or two characters of a name.
 - **Data grid** — Browse 500 rows per page, click a column header to sort, or filter with a SQL condition such as `id > 100`.
 - **SQL preview** — View and modify the query behind the grid. The grid refreshes automatically when you pause typing, and custom query results are read-only.
 - **Row editing** — Enable edit mode on a table with a primary key to add, update, or delete rows. Discard pending changes or save them together in one transaction.
@@ -54,6 +55,29 @@ dotnet run --project .\src\BeharDB.App\BeharDB.App.csproj --no-build
 1. Press `Ctrl+Shift+N` to open **New connection**.
 2. Name the connection and enter the host, port, database, username, and password.
 3. Select **Test connection**. Once the test succeeds, select **Save** and expand the connection to browse its schemas.
+
+### Complete SQL in the query editor
+
+Keywords and common PostgreSQL functions work before you connect. Type `sel` and press `Tab` to insert `select`, or type `SEL` for `SELECT`. After `SELECT cou`, accept `count` to insert `count()` with the caret between the parentheses. Completing a function that already has an argument list preserves the arguments.
+
+Once connected, the editor also suggests functions on the search path, including user-defined functions, aggregates and window functions. Type a schema and a dot in an expression to browse that schema's functions. Overloads share a suggestion with their signatures. In `FROM` and `JOIN`, the list includes set-returning functions such as `generate_series`.
+
+Expand a connection in the object browser or run a query to connect. In a query tab, type `SELECT * FROM public.` to see relations in that schema. With `SELECT o. FROM sales.orders AS o`, put the caret just after `o.` and press `Ctrl+Space` to see columns from `sales.orders`. Substitute your own schema and table names.
+
+Use the arrow keys to choose, `Tab` or `Enter` to insert, and `Esc` to dismiss. Inserted names are quoted. With a suggestion open, `F5` and `Ctrl+Enter` still run the current SQL unchanged.
+
+The editor suggests common table expressions (CTEs) after `FROM` and `JOIN`. Try typing a dot after `r` in the outer `SELECT` below. The suggestions are `order_id` and `customer_id`.
+
+```sql
+WITH recent AS (
+    SELECT id AS order_id, customer_id FROM sales.orders
+)
+SELECT r FROM recent AS r;
+```
+
+CTEs and subqueries expose named outputs, including explicit column lists, aliases and columns expanded from `*`. Correlated subqueries can reference outer aliases. Use `LATERAL` when a subquery in `FROM` needs a preceding source. Give complex expressions and duplicate output names distinct `AS` aliases for reliable completion.
+
+Suggestions use committed metadata from the tab's connection and its default search path. Refresh the connection in the object browser after external schema changes, or allow up to a minute for the cache to expire. Temporary tables, session-local search path changes and uncommitted changes may be missing.
 
 ## Testing
 

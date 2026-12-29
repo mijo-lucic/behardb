@@ -3,6 +3,7 @@
              x:Class="BeharDB.App.App"
              xmlns:local="using:BeharDB.App"
              xmlns:views="using:BeharDB.App.Views"
+             xmlns:completion="using:AvaloniaEdit.CodeCompletion"
              RequestedThemeVariant="Default">
              <!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
 
@@ -23,6 +24,8 @@
 
     <Application.Resources>
         <ResourceDictionary>
+            <!-- AvaloniaEdit's completion theme references this Fluent key, absent in Fluent 2. -->
+            <Thickness x:Key="ToolTipBorderThemeThickness">1</Thickness>
             <ResourceDictionary.MergedDictionaries>
                 <!-- Brand colours and the mark, generated from design/palette.mjs. AppTheme swaps this one for the colour
                      scheme chosen in the menu. -->
@@ -43,6 +46,19 @@
         </Fluent2Theme>
         <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml" />
         <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml" />
+        <Style Selector="completion|CompletionListBox">
+            <Setter Property="Background" Value="{DynamicResource BeharSurfaceRaisedBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource BeharTextBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BeharBorderStrongBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="completion|CompletionListBox ListBoxItem">
+            <Setter Property="MinHeight" Value="28" />
+            <Setter Property="Padding" Value="9,3" />
+        </Style>
+        <Style Selector="completion|CompletionListBox ListBoxItem:selected /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource BeharAccentSubtleBrush}" />
+        </Style>
         <StyleInclude Source="/Themes/Actions.axaml" />
         <StyleInclude Source="/Themes/TableCell.axaml" />
     </Application.Styles>
