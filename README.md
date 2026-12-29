@@ -14,6 +14,14 @@ BeharDB is a free desktop database manager for PostgreSQL on Windows. It combine
 - **Row editing** — Enable edit mode on a table with a primary key to add, update, or delete rows. Discard pending changes or save them together in one transaction.
 - **Backup and restore** — Right-click a connection and choose **Backup…** to save its database as a SQL script or a compressed archive, named `dump-<database>-<date>` in your user folder by default. **Restore…** loads such a file into an existing database on the same server, for example an empty local one. BeharDB uses PostgreSQL's own `pg_dump`, `pg_restore`, and `psql` instead of shipping them: it finds them on `PATH` or under `C:\Program Files\PostgreSQL`, and `pg_dump` must be the same major version as the server or newer.
 
+## Install
+
+Download `BeharDB-win-Setup.exe` from the [latest release](https://github.com/mijo-lucic/behardb/releases/latest) and run it. It installs BeharDB for your Windows user, with no administrator rights, and adds it to the Start menu. If the .NET 10 desktop runtime is missing, Setup installs it first.
+
+The installer is not signed, so Windows SmartScreen may warn about it. Select **More info**, then **Run anyway**.
+
+BeharDB looks for a new version when it starts and every four hours, and you can select **Check for updates** in the status bar at any time. A new version downloads in the background. A banner then offers to restart into it; if you choose **Later**, it installs the next time you start BeharDB. To uninstall, remove BeharDB in **Settings > Apps**. Your saved connections stay in `%APPDATA%\BeharDB`.
+
 ## Getting Started
 
 ### Prerequisites
@@ -73,3 +81,15 @@ Testcontainers starts a temporary `postgres:18-alpine` container, creates the te
 To test a different PostgreSQL version, set `BEHARDB_TEST_PG_IMAGE` in the same PowerShell session before running the command. For example, use `$env:BEHARDB_TEST_PG_IMAGE = 'postgres:17-alpine'`. Clear the variable with `Remove-Item Env:BEHARDB_TEST_PG_IMAGE` to restore the default.
 
 With Docker running, use `dotnet test .\BeharDB.slnx` to run the full suite.
+
+## Releasing
+
+Releases are built by the [Release workflow](.github/workflows/release.yml). To publish a new version, tag a commit on `main` with the version and push the tag:
+
+```powershell
+git tag v1.1.0
+git push origin v1.1.0
+```
+
+The workflow runs the unit tests, builds the installer with [Velopack](https://velopack.io), and publishes it as a GitHub release with a small delta update from the previous release. Installed copies of BeharDB find the release within four hours, or right away with **Check for updates**. Use a higher version for each release: BeharDB offers only versions newer than the one it runs.
+

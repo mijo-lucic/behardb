@@ -2,6 +2,7 @@ using System;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading.Tasks;
+using BeharDB.App.Services;
 using BeharDB.Core;
 using BeharDB.Providers.Abstractions;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -13,9 +14,14 @@ public partial class MainViewModel : ViewModelBase
 {
     private readonly ConnectionManager _manager;
 
-    public MainViewModel(ConnectionManager manager)
+    public MainViewModel(ConnectionManager manager, IAppUpdater? updater = null)
     {
         _manager = manager;
+        Update = new UpdateViewModel(updater ?? new NoAppUpdater())
+        {
+            Status = text => StatusText = text,
+            ConfirmRestart = ConfirmExitAsync,
+        };
         foreach (var profile in manager.GetProfiles().OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase))
         {
             Connections.Add(CreateNode(profile));
@@ -24,6 +30,9 @@ public partial class MainViewModel : ViewModelBase
     }
 
     public ObservableCollection<TreeNodeViewModel> Connections { get; } = [];
+
+    /// <summary>New versions of BeharDB: the banner and the check in the status bar.</summary>
+    public UpdateViewModel Update { get; }
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(EditConnectionCommand))]
