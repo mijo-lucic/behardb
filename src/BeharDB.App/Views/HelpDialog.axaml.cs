@@ -31,7 +31,7 @@ public partial class HelpDialog : Window
         new("Cancel query or loading", "Esc"),
         new("Close tab", "Ctrl+W"),
         new("Test connection", "Ctrl+T (in the connection dialog)"),
-        new("Help", "F1"),
+        new("Keyboard shortcuts", "F1"),
     ];
 
     public HelpDialog()

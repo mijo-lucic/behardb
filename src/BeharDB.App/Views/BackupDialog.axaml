@@ -9,53 +9,57 @@
         WindowStartupLocation="CenterOwner"
         Title="Backup">
 
-    <StackPanel Margin="20" Spacing="14">
-        <Grid ColumnDefinitions="110,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="8" ColumnSpacing="8"
-              IsEnabled="{Binding IsIdle}">
-            <TextBlock Grid.Row="0" Text="Database" VerticalAlignment="Center" />
-            <TextBlock Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding ConnectionText}"
-                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+    <Grid Margin="20" RowDefinitions="*,Auto">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="14">
+                <Grid ColumnDefinitions="110,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="8" ColumnSpacing="8"
+                      IsEnabled="{Binding IsIdle}">
+                    <TextBlock Grid.Row="0" Text="Database" VerticalAlignment="Center" />
+                    <TextBlock Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding ConnectionText}"
+                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
 
-            <TextBlock Grid.Row="1" Text="Folder" VerticalAlignment="Center" />
-            <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Folder}" />
-            <Button Grid.Row="1" Grid.Column="2" Content="Browse…" Command="{Binding BrowseFolderCommand}" />
+                    <TextBlock Grid.Row="1" Text="Folder" VerticalAlignment="Center" />
+                    <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Folder}" />
+                    <Button Grid.Row="1" Grid.Column="2" Content="Browse…" Command="{Binding BrowseFolderCommand}" />
 
-            <TextBlock Grid.Row="2" Text="File name" VerticalAlignment="Center" />
-            <TextBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding FileName}" />
+                    <TextBlock Grid.Row="2" Text="File name" VerticalAlignment="Center" />
+                    <TextBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding FileName}" />
 
-            <TextBlock Grid.Row="3" Text="Format" VerticalAlignment="Center" />
-            <ComboBox Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" HorizontalAlignment="Stretch"
-                      ItemsSource="{Binding Formats}" SelectedItem="{Binding SelectedFormat}">
-                <ComboBox.ItemTemplate>
-                    <DataTemplate x:DataType="vm:BackupFormatOption">
-                        <TextBlock Text="{Binding Label}" />
-                    </DataTemplate>
-                </ComboBox.ItemTemplate>
-            </ComboBox>
+                    <TextBlock Grid.Row="3" Text="Format" VerticalAlignment="Center" />
+                    <ComboBox Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" HorizontalAlignment="Stretch"
+                              ItemsSource="{Binding Formats}" SelectedItem="{Binding SelectedFormat}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:BackupFormatOption">
+                                <TextBlock Text="{Binding Label}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
 
-            <CheckBox Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2" IsChecked="{Binding SkipOwnership}"
-                      Content="Leave out owners and privileges"
-                      ToolTip.Tip="Restores on a server that does not have the same users, for example a local one." />
+                    <CheckBox Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2" IsChecked="{Binding SkipOwnership}"
+                              Content="Leave out owners and privileges"
+                              ToolTip.Tip="Restores on a server that does not have the same users, for example a local one." />
 
-            <TextBlock Grid.Row="5" Text="Client tools" VerticalAlignment="Center" />
-            <TextBox Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding ToolsDirectory}"
-                     PlaceholderText="Folder of pg_dump.exe, for example C:\Program Files\PostgreSQL\17\bin" />
-        </Grid>
+                    <TextBlock Grid.Row="5" Text="Client tools" VerticalAlignment="Center" />
+                    <TextBox Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding ToolsDirectory}"
+                             PlaceholderText="Folder of pg_dump.exe, for example C:\Program Files\PostgreSQL\17\bin" />
+                </Grid>
 
-        <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" MinHeight="20" MaxHeight="120"
-                   Classes.error="{Binding IsError}">
-            <TextBlock.Styles>
-                <Style Selector="TextBlock.error">
-                    <Setter Property="Foreground" Value="{DynamicResource BeharDangerBrush}" />
-                </Style>
-            </TextBlock.Styles>
-        </TextBlock>
+                <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" MinHeight="20" MaxHeight="120"
+                           Classes.error="{Binding IsError}">
+                    <TextBlock.Styles>
+                        <Style Selector="TextBlock.error">
+                            <Setter Property="Foreground" Value="{DynamicResource BeharDangerBrush}" />
+                        </Style>
+                    </TextBlock.Styles>
+                </TextBlock>
+            </StackPanel>
+        </ScrollViewer>
 
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Grid.Row="1" Margin="0,14,0,0">
             <Button Content="Back up" Classes="accent" Command="{Binding BackupCommand}" IsDefault="True"
                     IsEnabled="{Binding IsIdle}" ToolTip.Tip="Back up (Enter)" />
             <Button Content="{Binding CancelText}" Command="{Binding CancelCommand}" IsCancel="True" />
         </StackPanel>
-    </StackPanel>
+    </Grid>
 
 </Window>

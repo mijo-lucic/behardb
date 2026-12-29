@@ -23,73 +23,81 @@
         <Border DockPanel.Dock="Top" Padding="8"
                 Background="{DynamicResource BeharSurfacePanelBrush}"
                 BorderBrush="{DynamicResource BeharBorderBrush}" BorderThickness="0,0,0,1">
-            <StackPanel Orientation="Horizontal" Spacing="6">
-                <Image Source="{DynamicResource BeharMarkImage}" Width="22" Height="22" Margin="4,0,8,0" />
-                <Button Classes="action icon" Command="{Binding NewConnectionCommand}" HotKey="Ctrl+Shift+N" AutomationProperties.Name="New connection">
-                    <ToolTip.Tip>
-                        <views:ActionTip Title="New connection" Keys="Ctrl+Shift+N"
-                                         Details="Saves the address and login of a database." />
-                    </ToolTip.Tip>
-                    <Path Classes="icon" Data="{StaticResource IconNewConnection}" />
-                </Button>
-                <Button Classes="action icon" Command="{Binding EditConnectionCommand}" HotKey="F4" AutomationProperties.Name="Edit connection">
-                    <ToolTip.Tip>
-                        <views:ActionTip Title="Edit connection" Keys="F4"
-                                         Details="Changes the connection selected in the tree. Saving disconnects it." />
-                    </ToolTip.Tip>
-                    <Path Classes="icon" Data="{StaticResource IconEdit}" />
-                </Button>
-                <Button Classes="action icon" Command="{Binding DeleteConnectionCommand}" AutomationProperties.Name="Delete connection">
-                    <ToolTip.Tip>
-                        <views:ActionTip Title="Delete connection" Keys="Delete, in the tree"
-                                         Details="Removes the connection selected in the tree. The database itself is not affected." />
-                    </ToolTip.Tip>
-                    <Path Classes="icon" Data="{StaticResource IconDelete}" />
-                </Button>
-                <Button Classes="action icon" Command="{Binding DisconnectCommand}" HotKey="Ctrl+Shift+D" AutomationProperties.Name="Disconnect">
-                    <ToolTip.Tip>
-                        <views:ActionTip Title="Disconnect" Keys="Ctrl+Shift+D"
-                                         Details="Closes the tree&apos;s session of the selected connection. Open tabs keep their own." />
-                    </ToolTip.Tip>
-                    <Path Classes="icon" Data="{StaticResource IconDisconnect}" />
-                </Button>
-                <Button Classes="action icon" Command="{Binding RefreshCommand}" HotKey="Ctrl+R" AutomationProperties.Name="Refresh">
-                    <ToolTip.Tip>
-                        <views:ActionTip Title="Refresh" Keys="Ctrl+R, or F5 in the tree"
-                                         Details="Reads the objects under the selected tree node again." />
-                    </ToolTip.Tip>
-                    <Path Classes="icon" Data="{StaticResource IconRefresh}" />
-                </Button>
-                <Border Classes="separator" />
-                <Button Classes="action" Command="{Binding NewQueryCommand}" HotKey="Ctrl+T">
-                    <ToolTip.Tip>
-                        <views:ActionTip Title="New query" Keys="Ctrl+T or Ctrl+N"
-                                         Details="Opens a SQL editor on the selected connection." />
-                    </ToolTip.Tip>
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <Path Classes="icon" Data="{StaticResource IconNewQuery}" />
-                        <TextBlock Text="New query" VerticalAlignment="Center" />
-                    </StackPanel>
-                </Button>
-                <Button Classes="action" Command="{Binding OpenTableDataCommand}">
-                    <ToolTip.Tip>
-                        <views:ActionTip Title="View data" Keys="Enter or double-click, in the tree"
-                                         Details="Shows the rows of the table or view selected in the tree." />
-                    </ToolTip.Tip>
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <Path Classes="icon" Data="{StaticResource IconViewData}" />
-                        <TextBlock Text="View data" VerticalAlignment="Center" />
-                    </StackPanel>
-                </Button>
-                <Border Classes="separator" />
-                <Button Classes="action icon" Click="OnHelpClick" HotKey="F1" AutomationProperties.Name="Help">
-                    <ToolTip.Tip>
-                        <views:ActionTip Title="Help" Keys="F1"
-                                         Details="Lists the keyboard shortcuts." />
-                    </ToolTip.Tip>
-                    <Path Classes="icon" Data="{StaticResource IconHelp}" />
-                </Button>
-            </StackPanel>
+            <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Image Source="{DynamicResource BeharMarkImage}" Width="22" Height="22" Margin="4,0,8,0" />
+                    <Button Classes="action icon" Command="{Binding NewConnectionCommand}" HotKey="Ctrl+Shift+N" AutomationProperties.Name="New connection">
+                        <ToolTip.Tip>
+                            <views:ActionTip Title="New connection" Keys="Ctrl+Shift+N"
+                                             Details="Saves the address and login of a database." />
+                        </ToolTip.Tip>
+                        <Path Classes="icon" Data="{StaticResource IconNewConnection}" />
+                    </Button>
+                    <Button Classes="action icon" Command="{Binding EditConnectionCommand}" HotKey="F4" AutomationProperties.Name="Edit connection">
+                        <ToolTip.Tip>
+                            <views:ActionTip Title="Edit connection" Keys="F4"
+                                             Details="Changes the connection selected in the tree. Saving disconnects it." />
+                        </ToolTip.Tip>
+                        <Path Classes="icon" Data="{StaticResource IconEdit}" />
+                    </Button>
+                    <Button Classes="action icon" Command="{Binding DeleteConnectionCommand}" AutomationProperties.Name="Delete connection">
+                        <ToolTip.Tip>
+                            <views:ActionTip Title="Delete connection" Keys="Delete, in the tree"
+                                             Details="Removes the connection selected in the tree. The database itself is not affected." />
+                        </ToolTip.Tip>
+                        <Path Classes="icon" Data="{StaticResource IconDelete}" />
+                    </Button>
+                    <Button Classes="action icon" Command="{Binding DisconnectCommand}" HotKey="Ctrl+Shift+D" AutomationProperties.Name="Disconnect">
+                        <ToolTip.Tip>
+                            <views:ActionTip Title="Disconnect" Keys="Ctrl+Shift+D"
+                                             Details="Closes the tree&apos;s session of the selected connection. Open tabs keep their own." />
+                        </ToolTip.Tip>
+                        <Path Classes="icon" Data="{StaticResource IconDisconnect}" />
+                    </Button>
+                    <Button Classes="action icon" Command="{Binding RefreshCommand}" HotKey="Ctrl+R" AutomationProperties.Name="Refresh">
+                        <ToolTip.Tip>
+                            <views:ActionTip Title="Refresh" Keys="Ctrl+R, or F5 in the tree"
+                                             Details="Reads the objects under the selected tree node again." />
+                        </ToolTip.Tip>
+                        <Path Classes="icon" Data="{StaticResource IconRefresh}" />
+                    </Button>
+                    <Border Classes="separator" />
+                    <Button Classes="action" Command="{Binding NewQueryCommand}" HotKey="Ctrl+T">
+                        <ToolTip.Tip>
+                            <views:ActionTip Title="New query" Keys="Ctrl+T or Ctrl+N"
+                                             Details="Opens a SQL editor on the selected connection." />
+                        </ToolTip.Tip>
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Path Classes="icon" Data="{StaticResource IconNewQuery}" />
+                            <TextBlock Text="New query" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button Classes="action" Command="{Binding OpenTableDataCommand}">
+                        <ToolTip.Tip>
+                            <views:ActionTip Title="View data" Keys="Enter or double-click, in the tree"
+                                             Details="Shows the rows of the table or view selected in the tree." />
+                        </ToolTip.Tip>
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Path Classes="icon" Data="{StaticResource IconViewData}" />
+                            <TextBlock Text="View data" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                    <Button Classes="action icon" AutomationProperties.Name="Help">
+                        <ToolTip.Tip>
+                            <views:ActionTip Title="Help" Details="Open keyboard shortcuts and app information." />
+                        </ToolTip.Tip>
+                        <Button.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                <MenuItem Header="Keyboard Shortcuts" InputGesture="F1" Click="OnKeyboardShortcutsClick" />
+                                <MenuItem Header="About BeharDB" Click="OnAboutClick" />
+                            </MenuFlyout>
+                        </Button.Flyout>
+                        <Path Classes="icon" Data="{StaticResource IconHelp}" />
+                    </Button>
+                </StackPanel>
+            </Grid>
         </Border>
 
         <!-- Shown once a new version has been downloaded. -->

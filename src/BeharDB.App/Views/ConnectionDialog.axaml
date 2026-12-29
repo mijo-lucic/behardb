@@ -10,53 +10,57 @@
         WindowStartupLocation="CenterOwner"
         Title="{Binding WindowTitle}">
 
-    <StackPanel Margin="20" Spacing="14">
-        <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="8">
-            <TextBlock Grid.Row="0" Text="Database type" VerticalAlignment="Center" />
-            <ComboBox Grid.Row="0" Grid.Column="1" HorizontalAlignment="Stretch"
-                      ItemsSource="{Binding Providers}" SelectedItem="{Binding SelectedProvider}">
-                <ComboBox.ItemTemplate>
-                    <DataTemplate x:DataType="db:IDatabaseProvider">
-                        <TextBlock Text="{Binding DisplayName}" />
-                    </DataTemplate>
-                </ComboBox.ItemTemplate>
-            </ComboBox>
+    <Grid Margin="20" RowDefinitions="*,Auto">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="14">
+                <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="8">
+                    <TextBlock Grid.Row="0" Text="Database type" VerticalAlignment="Center" />
+                    <ComboBox Grid.Row="0" Grid.Column="1" HorizontalAlignment="Stretch"
+                              ItemsSource="{Binding Providers}" SelectedItem="{Binding SelectedProvider}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="db:IDatabaseProvider">
+                                <TextBlock Text="{Binding DisplayName}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
 
-            <TextBlock Grid.Row="1" Text="Name" VerticalAlignment="Center" />
-            <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Name}" PlaceholderText="For example: Orders (dev)" />
+                    <TextBlock Grid.Row="1" Text="Name" VerticalAlignment="Center" />
+                    <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Name}" PlaceholderText="For example: Orders (dev)" />
 
-            <TextBlock Grid.Row="2" Text="Host" VerticalAlignment="Center" />
-            <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding Host}" />
+                    <TextBlock Grid.Row="2" Text="Host" VerticalAlignment="Center" />
+                    <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding Host}" />
 
-            <TextBlock Grid.Row="3" Text="Port" VerticalAlignment="Center" />
-            <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding Port}" Width="100" HorizontalAlignment="Left" />
+                    <TextBlock Grid.Row="3" Text="Port" VerticalAlignment="Center" />
+                    <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding Port}" Width="100" HorizontalAlignment="Left" />
 
-            <TextBlock Grid.Row="4" Text="Database" VerticalAlignment="Center" />
-            <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding Database}" />
+                    <TextBlock Grid.Row="4" Text="Database" VerticalAlignment="Center" />
+                    <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding Database}" />
 
-            <TextBlock Grid.Row="5" Text="User" VerticalAlignment="Center" />
-            <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding Username}" />
+                    <TextBlock Grid.Row="5" Text="User" VerticalAlignment="Center" />
+                    <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding Username}" />
 
-            <TextBlock Grid.Row="6" Text="Password" VerticalAlignment="Center" />
-            <TextBox Grid.Row="6" Grid.Column="1" Text="{Binding Password}" PasswordChar="•" />
-        </Grid>
+                    <TextBlock Grid.Row="6" Text="Password" VerticalAlignment="Center" />
+                    <TextBox Grid.Row="6" Grid.Column="1" Text="{Binding Password}" PasswordChar="•" />
+                </Grid>
 
-        <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" MinHeight="20"
-                   Classes.error="{Binding IsError}">
-            <TextBlock.Styles>
-                <Style Selector="TextBlock.error">
-                    <Setter Property="Foreground" Value="{DynamicResource BeharDangerBrush}" />
-                </Style>
-            </TextBlock.Styles>
-        </TextBlock>
+                <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" MinHeight="20"
+                           Classes.error="{Binding IsError}">
+                    <TextBlock.Styles>
+                        <Style Selector="TextBlock.error">
+                            <Setter Property="Foreground" Value="{DynamicResource BeharDangerBrush}" />
+                        </Style>
+                    </TextBlock.Styles>
+                </TextBlock>
+            </StackPanel>
+        </ScrollViewer>
 
-        <DockPanel>
+        <DockPanel Grid.Row="1" Margin="0,14,0,0">
             <Button DockPanel.Dock="Left" Content="Test connection" Command="{Binding TestCommand}" HotKey="Ctrl+T" ToolTip.Tip="Test connection (Ctrl+T)" />
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
                 <Button Content="Save" Classes="accent" Command="{Binding SaveCommand}" IsDefault="True" ToolTip.Tip="Save (Enter)" />
                 <Button Content="Cancel" Command="{Binding CancelCommand}" IsCancel="True" ToolTip.Tip="Cancel (Esc)" />
             </StackPanel>
         </DockPanel>
-    </StackPanel>
+    </Grid>
 
 </Window>

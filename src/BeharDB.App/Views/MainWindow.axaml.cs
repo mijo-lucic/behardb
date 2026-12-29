@@ -7,10 +7,12 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using BeharDB.App.ViewModels;
 using BeharDB.Providers.Abstractions;
+using CommunityToolkit.Mvvm.Input;
 
 namespace BeharDB.App.Views;
 
@@ -19,6 +21,21 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        KeyBindings.Add(new KeyBinding
+        {
+            Gesture = new KeyGesture(Key.F1),
+            Command = new AsyncRelayCommand(ShowKeyboardShortcutsAsync),
+        });
+
+        // Use the same monitor as CenterScreen to size the first window before it is shown.
+        if ((Screens.ScreenFromPoint(Position) ?? Screens.Primary) is { } screen)
+        {
+            var available = GetAvailableClientSize(this, screen);
+            MinWidth = Math.Min(MinWidth, available.Width);
+            MinHeight = Math.Min(MinHeight, available.Height);
+            Width = Math.Min(Width, available.Width);
+            Height = Math.Min(Height, available.Height);
+        }
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -27,11 +44,11 @@ public partial class MainWindow : Window
         if (DataContext is MainViewModel vm)
         {
             vm.ShowConnectionDialog = dialogVm =>
-                new ConnectionDialog { DataContext = dialogVm }.ShowDialog<ConnectionProfile?>(this);
+                ShowFittedDialogAsync<ConnectionProfile?>(new ConnectionDialog { DataContext = dialogVm });
             vm.ShowBackupDialog = dialogVm =>
-                new BackupDialog { DataContext = dialogVm }.ShowDialog<string?>(this);
+                ShowFittedDialogAsync<string?>(new BackupDialog { DataContext = dialogVm });
             vm.ShowRestoreDialog = dialogVm =>
-                new RestoreDialog { DataContext = dialogVm }.ShowDialog<string?>(this);
+                ShowFittedDialogAsync<string?>(new RestoreDialog { DataContext = dialogVm });
             vm.Confirm = ConfirmAsync;
             vm.FocusSelectedTab = FocusSelectedTab;
         }
@@ -78,7 +95,32 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void OnHelpClick(object? sender, RoutedEventArgs e) => await new HelpDialog().ShowDialog(this);
+    private async void OnKeyboardShortcutsClick(object? sender, RoutedEventArgs e) => await ShowKeyboardShortcutsAsync();
+
+    private Task ShowKeyboardShortcutsAsync() => ShowFittedDialogAsync<object?>(new HelpDialog());
+
+    private async void OnAboutClick(object? sender, RoutedEventArgs e) => await ShowFittedDialogAsync<object?>(new AboutDialog());
+
+    private Task<TResult> ShowFittedDialogAsync<TResult>(Window dialog)
+    {
+        if ((Screens.ScreenFromWindow(this) ?? Screens.Primary) is { } screen)
+        {
+            var available = GetAvailableClientSize(dialog, screen);
+            dialog.MaxWidth = available.Width;
+            dialog.MaxHeight = available.Height;
+        }
+
+        return dialog.ShowDialog<TResult>(this);
+    }
+
+    private static Size GetAvailableClientSize(Window window, Screen screen)
+    {
+        // Reserve room for the native frame, which may not be measured until the window opens.
+        var frame = window.FrameSize is { } frameSize ? frameSize - window.ClientSize : default;
+        return new Size(
+            Math.Max(1, Math.Floor(screen.WorkingArea.Width / screen.Scaling - Math.Max(16, frame.Width))),
+            Math.Max(1, Math.Floor(screen.WorkingArea.Height / screen.Scaling - Math.Max(48, frame.Height))));
+    }
 
     private Task<bool> ConfirmAsync(string question)
     {
@@ -112,6 +154,6 @@ public partial class MainWindow : Window
             },
         };
 
-        return dialog.ShowDialog<bool>(this);
+        return ShowFittedDialogAsync<bool>(dialog);
     }
 }

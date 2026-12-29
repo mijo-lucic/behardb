@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -455,7 +456,7 @@ public class ShortcutTests
     });
 
     [Fact]
-    public Task F1_opens_help_and_escape_closes_it() => InWindow(() =>
+    public Task F1_opens_keyboard_shortcuts_directly_and_escape_closes_it() => InWindow(() =>
     {
         Press(PhysicalKey.T, Ctrl); // from the editor, which must not swallow the key
 
@@ -466,6 +467,43 @@ public class ShortcutTests
 
         Assert.Empty(_window.OwnedWindows);
         return Task.CompletedTask;
+    });
+
+    [Theory]
+    [InlineData("Keyboard Shortcuts", typeof(HelpDialog))]
+    [InlineData("About BeharDB", typeof(AboutDialog))]
+    public Task Help_menu_opens_the_selected_dialog(string label, Type dialogType) => InWindow(() =>
+    {
+        var helpButton = _window.GetVisualDescendants().OfType<Button>()
+            .Single(button => AutomationProperties.GetName(button) == "Help");
+        Click(helpButton);
+
+        var flyout = Assert.IsType<MenuFlyout>(helpButton.Flyout);
+        Assert.True(flyout.IsOpen);
+        Assert.Empty(_window.OwnedWindows);
+        var items = flyout.Items.Cast<MenuItem>().ToArray();
+        Assert.Equal(["Keyboard Shortcuts", "About BeharDB"], items.Select(item => item.Header));
+
+        Click(items.Single(item => Equals(item.Header, label)));
+        Assert.False(flyout.IsOpen);
+        var dialog = Assert.Single(_window.OwnedWindows);
+        Assert.IsType(dialogType, dialog);
+        Assert.Equal(label, dialog.Title);
+
+        dialog.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Empty(_window.OwnedWindows);
+        return Task.CompletedTask;
+
+        static void Click(Control control)
+        {
+            var root = TopLevel.GetTopLevel(control)!;
+            var center = new Point(control.Bounds.Width / 2, control.Bounds.Height / 2);
+            var point = control.TranslatePoint(center, root)!.Value;
+            root.MouseDown(point, MouseButton.Left);
+            root.MouseUp(point, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+        }
     });
 
     [Fact]

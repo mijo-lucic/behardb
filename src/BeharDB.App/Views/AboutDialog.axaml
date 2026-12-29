@@ -1,0 +1,22 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="BeharDB.App.Views.AboutDialog"
+        Icon="/Assets/behardb.ico"
+        Background="{DynamicResource BeharSurfaceRaisedBrush}"
+        Width="360" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner"
+        Title="About BeharDB">
+
+    <StackPanel Margin="20" Spacing="16">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+            <Image Source="{DynamicResource BeharMarkImage}" Width="48" Height="48" VerticalAlignment="Top" />
+            <StackPanel Grid.Column="1" Spacing="6">
+                <TextBlock Text="BeharDB" FontSize="22" FontWeight="SemiBold" />
+                <TextBlock Name="VersionLabel" Foreground="{DynamicResource BeharTextMutedBrush}" />
+                <TextBlock Text="A PostgreSQL database manager for Windows." TextWrapping="Wrap" />
+            </StackPanel>
+        </Grid>
+        <Button Content="Close" HorizontalAlignment="Right" Click="OnCloseClick" IsDefault="True" IsCancel="True" />
+    </StackPanel>
+
+</Window>
