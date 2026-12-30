@@ -49,6 +49,9 @@ public sealed class FakeDatabaseProvider(string id = "fake") : IDatabaseProvider
     /// <summary>Columns by table name; tables not listed have none, so their cells cannot be edited.</summary>
     public Dictionary<string, IReadOnlyList<TableColumn>> Columns { get; } = new();
 
+    /// <summary>Foreign keys by table name; tables not listed have none.</summary>
+    public Dictionary<string, IReadOnlyList<ForeignKey>> ForeignKeys { get; } = new();
+
     /// <summary>What saving does. The default saves everything.</summary>
     public Func<TableChanges, CancellationToken, Task<SaveFailure?>>? Save { get; set; }
 
@@ -230,6 +233,9 @@ public sealed class FakeDatabaseProvider(string id = "fake") : IDatabaseProvider
         public Task<IReadOnlyList<TableColumn>> GetColumnsAsync(DbObjectNode table, CancellationToken ct = default) =>
             Task.FromResult(owner.Columns.GetValueOrDefault(table.Name, []));
 
+        public Task<IReadOnlyList<ForeignKey>> GetForeignKeysAsync(DbObjectNode table, CancellationToken ct = default) =>
+            Task.FromResult(owner.ForeignKeys.GetValueOrDefault(table.Name, []));
+
         public ITableWriter Writer => this;
 
         public Task<SaveFailure?> SaveAsync(TableChanges changes, CancellationToken ct = default)
@@ -261,6 +267,9 @@ public sealed class FakeDialect : ISqlDialect
 
     public string BuildTableQuery(TablePageRequest request) =>
         $"table {request.Schema}.{request.Name}{(request.Filter is null ? "" : $" where {request.Filter}")} order [{string.Join(",", request.OrderBy.Select(c => c.Name + (c.Descending ? " desc" : "")))}]";
+
+    public string BuildFilter(IReadOnlyList<(string Column, string Text)> values) =>
+        string.Join(" and ", values.Select(v => $"{v.Column} = '{v.Text}'"));
 
     /// <summary>Byte arrays stand for the values that can only be viewed.</summary>
     public string? FormatForEdit(ColumnInfo column, object value) =>

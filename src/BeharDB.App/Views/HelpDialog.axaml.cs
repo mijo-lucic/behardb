@@ -30,6 +30,7 @@ public partial class HelpDialog : Window
         new("Sort table data", "Click a column header"),
         new("Filter table data", "Enter (in the filter box)"),
         new("Run the SQL of table data", "F5 or Ctrl+Enter, or stop typing"),
+        new("Go to the row of a foreign key", "Ctrl+G, or click the arrow in the cell"),
         new("Edit a cell", "F2 or double-click (in edit mode)"),
         new("Set a cell to NULL", "Ctrl+0 (in edit mode)"),
         new("Add a row", "Insert (in edit mode)"),

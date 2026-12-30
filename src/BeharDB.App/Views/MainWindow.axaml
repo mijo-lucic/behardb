@@ -8,7 +8,7 @@
         Width="1100" Height="700" MinWidth="640" MinHeight="400"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource BeharSurfaceAppBrush}"
-        Title="BeharDB">
+        Title="BeharDB - Lightweight Universal Database Manager">
 
     <!-- Main toolbar shortcuts are the HotKey of each button. These have no button in this view, or are a second key. -->
     <Window.KeyBindings>

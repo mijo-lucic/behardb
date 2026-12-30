@@ -107,6 +107,17 @@ public sealed partial class PostgreSqlDialect : ICompletionDialect
         return $"select *\nfrom {QuoteTable(request.Schema, request.Name)}{where}{order}";
     }
 
+    /// <summary>The literals have no type, so the server reads them as the type of the column.</summary>
+    public string BuildFilter(IReadOnlyList<(string Column, string Text)> values) =>
+        string.Join(" and ", values.Select(v => $"{QuoteIdentifier(v.Column)} = {QuoteLiteral(v.Text)}"));
+
+    /// <summary>With a backslash it becomes an E'' literal, which means the same whatever standard_conforming_strings is.</summary>
+    private static string QuoteLiteral(string text)
+    {
+        string quoted = "'" + text.Replace("'", "''") + "'";
+        return text.Contains('\\') ? "E" + quoted.Replace("\\", "\\\\") : quoted;
+    }
+
     private string OrderList(IReadOnlyList<SortColumn> columns) =>
         string.Join(", ", columns.Select(c => QuoteIdentifier(c.Name) + (c.Descending ? " desc" : "")));
 

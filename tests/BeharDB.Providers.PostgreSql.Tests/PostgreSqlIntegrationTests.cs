@@ -252,6 +252,66 @@ public class PostgreSqlIntegrationTests(PostgreSqlFixture fixture)
         Assert.Empty(await Key(DbObjectKind.View, "v"));
     }
 
+    [Fact]
+    public async Task Foreign_keys_are_listed_with_what_they_refer_to()
+    {
+        await using var session = await fixture.OpenSessionAsync();
+        foreach (string sql in new[]
+        {
+            "drop schema if exists \"Links\" cascade",
+            "create schema \"Links\"",
+            "create table \"Links\".\"Target\" (a int, \"B b\" int, primary key (a, \"B b\"))",
+            "create table \"Links\".parted (id int primary key) partition by range (id)",
+            "create table \"Links\".parted_1 partition of \"Links\".parted for values from (0) to (10)",
+            "create table \"Links\".source (id int primary key, y int, x int, part int, parent int,"
+                + " constraint k1 foreign key (x, y) references \"Links\".\"Target\" (a, \"B b\"),"
+                + " constraint k2 foreign key (part) references \"Links\".parted,"
+                + " constraint k3 foreign key (parent) references \"Links\".source) partition by hash (id)",
+            "create table \"Links\".source_1 partition of \"Links\".source for values with (modulus 1, remainder 0)",
+        })
+        {
+            Assert.IsType<StatementCompleted>((await session.Queries.RunAsync(sql))[^1]);
+        }
+
+        async Task<IEnumerable<string>> Keys(string table) =>
+            (await session.Metadata.GetForeignKeysAsync(new DbObjectNode(DbObjectKind.Table, table, "Links")))
+                .Select(k => $"{string.Join(",", k.Columns)} -> {k.Table.Schema}.{k.Table.Name}({string.Join(",", k.ReferencedColumns)})");
+
+        string[] expected = ["x,y -> Links.Target(a,B b)", "part -> Links.parted(id)", "parent -> Links.source(id)"];
+        Assert.Equal(expected, await Keys("source"));
+        Assert.Equal(expected, await Keys("source_1"));
+        Assert.Empty(await Keys("Target"));
+    }
+
+    [Theory]
+    [InlineData("it's; --")]
+    [InlineData(@"c:\'x\")]
+    [InlineData("two\nlines")]
+    [InlineData("")]
+    public async Task Filter_built_from_a_value_finds_exactly_its_row(string value)
+    {
+        await using var session = await fixture.OpenSessionAsync();
+        var dialect = fixture.Provider.Dialect;
+        string filter = dialect.BuildFilter([("Key", value), ("n", "1")]);
+        var request = new TablePageRequest(null, "ignored")
+        {
+            Query = "select v as \"Key\", 1::bigint as n from (values ('it''s; --'), (E'c:\\\\''x\\\\'), (E'two\\nlines'), ('')) t(v)",
+            Filter = filter,
+            Limit = 10,
+        };
+
+        foreach (string setting in new[] { "on", "off" })
+        {
+            await session.Queries.RunAsync($"set standard_conforming_strings = {setting}");
+            if (setting == "off" && (await session.Queries.RunAsync("show standard_conforming_strings")).OfType<RowBatch>().Single().Rows[0][0] is "on")
+            {
+                continue; // newer servers no longer turn it off
+            }
+            var events = await session.Queries.RunAsync(dialect.BuildPageQuery(request).Text, new ExecuteOptions { SingleStatement = true });
+            Assert.Equal(value, Assert.Single(events.OfType<RowBatch>().SelectMany(b => b.Rows))[0]);
+        }
+    }
+
     [Theory]
     [InlineData("n > 7 or n = 1", new[] { 1, 8, 9, 10 })]
     [InlineData("n > 8 -- a comment", new[] { 9, 10 })]

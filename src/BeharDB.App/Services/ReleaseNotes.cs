@@ -23,7 +23,9 @@ public static class ReleaseNotes
     [
         new(null,
         [
+            "Go from a foreign key to the row it refers to: click the arrow in the cell, or press Ctrl+G.",
             "When a connection's name does not say which environment it is, a backup file is named after the environment marked on the connection, such as PROD.",
+            "Going back to the tab of a table no longer shows an empty grid after one with fewer columns.",
         ]),
         new("1.4.0",
         [

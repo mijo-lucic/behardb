@@ -64,6 +64,26 @@ internal sealed class PostgreSqlMetadataReader : ICompletionMetadata
         order by a.attnum
         """;
 
+    // A key to a partitioned table has a copy for each of its partitions, on the same table. Those are left out.
+    private const string ForeignKeysSql = """
+        select fn.nspname, fc.relname,
+               array_agg(a.attname::text order by k.ord),
+               array_agg(fa.attname::text order by k.ord)
+        from pg_catalog.pg_constraint con
+        join pg_catalog.pg_class c on c.oid = con.conrelid
+        join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+        join pg_catalog.pg_class fc on fc.oid = con.confrelid
+        join pg_catalog.pg_namespace fn on fn.oid = fc.relnamespace
+        cross join lateral unnest(con.conkey, con.confkey) with ordinality k(attnum, fattnum, ord)
+        join pg_catalog.pg_attribute a on a.attrelid = con.conrelid and a.attnum = k.attnum
+        join pg_catalog.pg_attribute fa on fa.attrelid = con.confrelid and fa.attnum = k.fattnum
+        where con.contype = 'f' and n.nspname = $1 and c.relname = $2
+          and not exists (select from pg_catalog.pg_constraint parent
+                          where parent.oid = con.conparentid and parent.conrelid = con.conrelid)
+        group by con.oid, con.conname, fn.nspname, fc.relname
+        order by con.conname
+        """;
+
     private readonly NpgsqlDataSource _dataSource;
     private readonly NpgsqlConnection _connection;
 
@@ -176,5 +196,22 @@ internal sealed class PostgreSqlMetadataReader : ICompletionMetadata
                 reader.GetString(0), IsNullable: reader.GetBoolean(1), HasDefault: reader.GetBoolean(2), IsReadOnly: reader.GetBoolean(3)));
         }
         return columns;
+    }
+
+    public async Task<IReadOnlyList<ForeignKey>> GetForeignKeysAsync(DbObjectNode table, CancellationToken ct = default)
+    {
+        var keys = new List<ForeignKey>();
+        await using var command = new NpgsqlCommand(ForeignKeysSql, _connection);
+        command.Parameters.Add(new NpgsqlParameter { Value = table.Schema ?? "public" });
+        command.Parameters.Add(new NpgsqlParameter { Value = table.Name });
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+        {
+            keys.Add(new ForeignKey(
+                reader.GetFieldValue<string[]>(2),
+                new DbObjectNode(DbObjectKind.Table, reader.GetString(1), Schema: reader.GetString(0)),
+                reader.GetFieldValue<string[]>(3)));
+        }
+        return keys;
     }
 }

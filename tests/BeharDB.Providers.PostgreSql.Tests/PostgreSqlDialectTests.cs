@@ -60,6 +60,17 @@ public class PostgreSqlDialectTests : SqlDialectContractTests
     }
 
     [Fact]
+    public void Filter_quotes_names_and_values()
+    {
+        Assert.Equal("\"id\" = '5'", Dialect.BuildFilter([("id", "5")]));
+        Assert.Equal(
+            """"
+            "Order ""Id""" = 'it''s; --' and "path" = E'c:\\''x\\'
+            """",
+            Dialect.BuildFilter([("Order \"Id\"", "it's; --"), ("path", @"c:\'x\")]));
+    }
+
+    [Fact]
     public void Table_query_shows_the_filter_and_order_but_not_the_page()
     {
         var request = new TablePageRequest("shop", "orders") { Limit = 5, Offset = 10 };
