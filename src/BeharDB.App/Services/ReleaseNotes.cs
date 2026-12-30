@@ -23,6 +23,7 @@ public static class ReleaseNotes
         new(null,
         [
             "Open a .sql file with Ctrl+O and save it with Ctrl+S. BeharDB asks before you close a file with unsaved changes.",
+            "Selected text in the SQL editor is easy to read in every colour scheme.",
             "Tables are easier to read: compact rows, a calmer selection and numbers aligned to the right.",
             "This home page. Click the blossom in the toolbar to open it.",
         ]),
