@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using BeharDB.App.Services;
 using BeharDB.Core;
 using BeharDB.Providers.Abstractions;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -238,18 +239,22 @@ public sealed partial class BackupDialogViewModel : ToolDialogViewModel
     public Func<Task<string?>>? PickFolder { get; set; }
 
     /// <summary>
-    /// "dump-{database}-{connection}-{yyyyMMddHHmm}", without characters a file name cannot hold. The name of
-    /// the connection tells backups of one database on several servers apart: "Shop Staging" on the database
-    /// "shop" adds "Staging", since
-    /// its words that the database's name already holds are left out.
+    /// "dump-{database}-{where}-{yyyyMMddHHmm}", without characters a file name cannot hold. "Where" tells backups
+    /// of one database on several servers apart. It is the name of the connection, without the words that the
+    /// database's name already holds: "Shop Staging" on the database "shop" gives "Staging". When that does not
+    /// name an environment and the connection is marked with one, it is the environment instead, as "PROD"; never both.
     /// </summary>
     public static string DefaultFileName(ConnectionProfile profile, DateTime now)
     {
         string database = profile.Database ?? "postgres";
         var databaseWords = Words(database);
-        string connection = string.Join('-', Words(profile.Name).Where(w => !databaseWords.Contains(w, StringComparer.OrdinalIgnoreCase)));
+        var connectionWords = Words(profile.Name).Where(w => !databaseWords.Contains(w, StringComparer.OrdinalIgnoreCase)).ToList();
+        var environment = ConnectionEnvironment.Find(profile.Environment);
+        string where = environment.Id is not null && !connectionWords.Any(ConnectionEnvironment.IsEnvironmentWord)
+            ? environment.Code
+            : string.Join('-', connectionWords);
 
-        string name = connection.Length == 0 ? $"dump-{database}-{now:yyyyMMddHHmm}" : $"dump-{database}-{connection}-{now:yyyyMMddHHmm}";
+        string name = where.Length == 0 ? $"dump-{database}-{now:yyyyMMddHHmm}" : $"dump-{database}-{where}-{now:yyyyMMddHHmm}";
         var invalid = Path.GetInvalidFileNameChars();
         return new string(name.Select(c => invalid.Contains(c) ? '_' : c).ToArray());
     }

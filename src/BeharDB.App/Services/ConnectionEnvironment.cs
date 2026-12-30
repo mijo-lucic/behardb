@@ -24,6 +24,17 @@ public sealed record ConnectionEnvironment(string? Id, string Name, string Code,
         new("production", "Production", "PROD", "BeharDangerBrush"),
     ];
 
+    /// <summary>
+    /// Whether a word names an environment, as "STG" does in a connection named "Shop STG": the ids, names and
+    /// codes above, and the short forms people often use.
+    /// </summary>
+    public static bool IsEnvironmentWord(string word) => EnvironmentWords.Contains(word);
+
+    private static readonly HashSet<string> EnvironmentWords = new(
+        All.Where(e => e.Id is not null).SelectMany(e => new[] { e.Id!, e.Name, e.Code })
+            .Concat(["localhost", "development", "develop", "tst", "qa", "uat", "stg", "preprod", "prd", "live"]),
+        StringComparer.OrdinalIgnoreCase);
+
     /// <summary>The environment with this id, or <see cref="None"/> for an id that is unknown, for example from a newer version.</summary>
     public static ConnectionEnvironment Find(string? id) =>
         All.FirstOrDefault(e => string.Equals(e.Id, id, StringComparison.OrdinalIgnoreCase)) ?? None;

@@ -21,6 +21,10 @@ public static class ReleaseNotes
     /// <summary>The newest first.</summary>
     public static IReadOnlyList<ReleaseNote> All { get; } =
     [
+        new(null,
+        [
+            "When a connection's name does not say which environment it is, a backup file is named after the environment marked on the connection, such as PROD.",
+        ]),
         new("1.4.0",
         [
             "Choose the schemas to back up. Schemas you have no access to start unchecked, so the backup does not fail on them.",
