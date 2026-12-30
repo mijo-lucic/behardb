@@ -161,6 +161,12 @@ public class RenderTests(AvaloniaTestSession avalonia)
             help.Show();
             Save(help, $"help-{theme}.png");
             help.Close();
+
+            // 7. About dialog.
+            var about = new AboutDialog();
+            about.Show();
+            Save(about, $"about-{theme}.png");
+            about.Close();
             return true; // makes Dispatch wait for the async body, so its failures are reported
         }, CancellationToken.None);
     }
