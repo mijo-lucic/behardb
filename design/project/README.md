@@ -60,6 +60,7 @@ Two families. Inter for the interface, a monospace for everything that came from
 
 - **Interface (Inter):** `display` 28/34 for the product name and empty states, `title` 18/24 for dialog and panel headings, `body` 14/20, `body-strong` 14/20 semibold, `caption` 12/16 for status bars and hints.
 - **Data (Cascadia Code, then JetBrains Mono, then Consolas):** `code` 13/20 in the SQL editor, `grid` 12/18 in result grids and messages.
+- **Grid cells use Cascadia Mono**, the same face without ligatures: Cascadia Code draws `->` or `!=` in the data as one sign, which is not what is stored. Column names are labels, so they are `caption` semibold in the interface font. Numbers are set to the right.
 
 Weights are 400 and 600. Use 650 to 700 only for the name in the lockup. No italics for emphasis; NULL in a grid is the one italic.
 
