@@ -71,15 +71,10 @@ public partial class App : Application
     /// <summary>Composition root: the only place that names concrete providers and stores.</summary>
     private static ConnectionManager CreateConnectionManager()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            throw new PlatformNotSupportedException("BeharDB stores passwords with Windows DPAPI and runs on Windows only for now.");
-        }
-
         string directory = AppPaths.EnsureDataDirectory();
         return new ConnectionManager(
             new ProviderRegistry([new PostgreSqlProvider()]),
             new JsonConnectionProfileStore(directory),
-            new DpapiSecretStore(directory));
+            SecretStores.ForThisSystem(directory));
     }
 }

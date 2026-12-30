@@ -27,6 +27,7 @@ public partial class MainWindow : Window
             Gesture = new KeyGesture(Key.F1),
             Command = new AsyncRelayCommand(ShowKeyboardShortcutsAsync),
         });
+        Shortcuts.AddMacKeys(Tree.KeyBindings);
 
         // Use the same monitor as CenterScreen to size the first window before it is shown.
         if ((Screens.ScreenFromPoint(Position) ?? Screens.Primary) is { } screen)

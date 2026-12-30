@@ -1,5 +1,6 @@
 # Draws the BeharDB app icon (design/project/assets/Logos/behardb-icon.svg) at the
-# sizes Windows needs and writes src/BeharDB.App/Assets/behardb.ico.
+# sizes each system needs: src/BeharDB.App/Assets/behardb.ico for Windows,
+# build/icons/behardb.png for Linux and build/icons/behardb.icns for macOS.
 # Run from anywhere:  powershell -File build/make-icon.ps1
 Add-Type -AssemblyName System.Drawing
 
@@ -72,3 +73,32 @@ foreach ($image in $images) { $writer.Write($image) }
 $writer.Flush()
 [System.IO.File]::WriteAllBytes($target, $out.ToArray())
 "Wrote $target ($($out.Length) bytes, sizes: $($sizes -join ', '))"
+
+# Linux: one large PNG. macOS: an ICNS container of PNG images, each entry a type code and a big-endian length.
+$icons = Join-Path $root 'build/icons'
+New-Item -ItemType Directory -Force $icons | Out-Null
+[System.IO.File]::WriteAllBytes((Join-Path $icons 'behardb.png'), (New-IconPng 512))
+
+function Write-BigEndian([System.IO.BinaryWriter]$w, [uint32]$value) {
+    $bytes = [BitConverter]::GetBytes($value); [Array]::Reverse($bytes); $w.Write($bytes)
+}
+$entries = [ordered]@{ ic11 = 32; ic12 = 64; ic07 = 128; ic13 = 256; ic08 = 256; ic14 = 512; ic09 = 512; ic10 = 1024 }
+$cache = @{}
+$body = New-Object System.IO.MemoryStream
+$bodyWriter = New-Object System.IO.BinaryWriter $body
+foreach ($type in $entries.Keys) {
+    $size = $entries[$type]
+    if (-not $cache.ContainsKey($size)) { $cache[$size] = New-IconPng $size }
+    $bodyWriter.Write([System.Text.Encoding]::ASCII.GetBytes($type))
+    Write-BigEndian $bodyWriter (8 + $cache[$size].Length)
+    $bodyWriter.Write($cache[$size])
+}
+$bodyWriter.Flush()
+$icns = New-Object System.IO.MemoryStream
+$icnsWriter = New-Object System.IO.BinaryWriter $icns
+$icnsWriter.Write([System.Text.Encoding]::ASCII.GetBytes('icns'))
+Write-BigEndian $icnsWriter (8 + $body.Length)
+$icnsWriter.Write($body.ToArray())
+$icnsWriter.Flush()
+[System.IO.File]::WriteAllBytes((Join-Path $icons 'behardb.icns'), $icns.ToArray())
+"Wrote $icons (behardb.png, behardb.icns)"

@@ -76,7 +76,7 @@ public partial class QueryTabView : UserControl, ITabView
             e.Handled = true;
             return;
         }
-        bool run = e.Key == Key.F5 || (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.Control);
+        bool run = e.Key == Key.F5 || (e.Key == Key.Enter && e.KeyModifiers == Shortcuts.Command);
         if (run && _viewModel is { } viewModel)
         {
             e.Handled = true;

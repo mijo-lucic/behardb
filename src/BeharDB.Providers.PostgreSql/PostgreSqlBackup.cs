@@ -205,7 +205,7 @@ internal static partial class PostgreSqlBackup
         if (found.Count == 0)
         {
             throw new BackupException(string.IsNullOrWhiteSpace(directory)
-                ? "BeharDB uses PostgreSQL's pg_dump, pg_restore and psql, and could not find them. Install the PostgreSQL command line tools, or enter the folder that holds pg_dump.exe."
+                ? "BeharDB uses PostgreSQL's pg_dump, pg_restore and psql, and could not find them. Install the PostgreSQL command line tools, or enter the folder that holds " + ExeName("pg_dump") + "."
                 : $"There is no {ExeName("pg_dump")} in {directory}.");
         }
 
@@ -227,7 +227,7 @@ internal static partial class PostgreSqlBackup
         return candidates
             .Where(d => File.Exists(Path.Combine(d, ExeName("pg_dump"))))
             .Select(d => Path.GetFullPath(d).TrimEnd(Path.DirectorySeparatorChar))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Distinct(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal)
             .Select(d => ReadVersion(d) is { } v ? new ToolSet(d, v.Major, v.Text) : null)
             .OfType<ToolSet>()
             .OrderByDescending(t => t.Major)
@@ -244,6 +244,16 @@ internal static partial class PostgreSqlBackup
             }
         }
 
+        foreach (string dir in OperatingSystem.IsWindows() ? WindowsDirectories()
+                     : OperatingSystem.IsMacOS() ? MacDirectories()
+                     : LinuxDirectories())
+        {
+            yield return dir;
+        }
+    }
+
+    private static IEnumerable<string> WindowsDirectories()
+    {
         foreach (var folder in new[] { Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86 })
         {
             string root = Environment.GetFolderPath(folder);
@@ -252,15 +262,64 @@ internal static partial class PostgreSqlBackup
                 continue;
             }
 
-            string postgres = Path.Combine(root, "PostgreSQL");
-            if (Directory.Exists(postgres))
+            foreach (string version in SubDirectories(Path.Combine(root, "PostgreSQL")))
             {
-                foreach (string version in Directory.EnumerateDirectories(postgres))
-                {
-                    yield return Path.Combine(version, "bin");
-                }
+                yield return Path.Combine(version, "bin");
             }
             yield return Path.Combine(root, "pgAdmin 4", "runtime");
+        }
+    }
+
+    /// <summary>
+    /// An app opened from the Finder does not get the PATH of the terminal, so Homebrew,
+    /// Postgres.app and the EDB installer are looked for where they install.
+    /// </summary>
+    private static IEnumerable<string> MacDirectories()
+    {
+        foreach (string brew in new[] { "/opt/homebrew", "/usr/local" })
+        {
+            yield return Path.Combine(brew, "bin");
+            foreach (string formula in SubDirectories(Path.Combine(brew, "opt"))
+                         .Where(d => Path.GetFileName(d) is "libpq" || Path.GetFileName(d).StartsWith("postgresql", StringComparison.Ordinal)))
+            {
+                yield return Path.Combine(formula, "bin");
+            }
+        }
+        foreach (string version in SubDirectories("/Applications/Postgres.app/Contents/Versions"))
+        {
+            yield return Path.Combine(version, "bin");
+        }
+        foreach (string version in SubDirectories("/Library/PostgreSQL"))
+        {
+            yield return Path.Combine(version, "bin");
+        }
+    }
+
+    /// <summary>Debian and Ubuntu keep each version apart, as do the PostgreSQL packages for Fedora and RHEL.</summary>
+    private static IEnumerable<string> LinuxDirectories()
+    {
+        foreach (string version in SubDirectories("/usr/lib/postgresql"))
+        {
+            yield return Path.Combine(version, "bin");
+        }
+        foreach (string version in SubDirectories("/usr").Where(d => Path.GetFileName(d).StartsWith("pgsql-", StringComparison.Ordinal)))
+        {
+            yield return Path.Combine(version, "bin");
+        }
+        yield return "/usr/local/pgsql/bin";
+        yield return "/usr/bin";
+        yield return "/usr/local/bin";
+    }
+
+    private static IEnumerable<string> SubDirectories(string parent)
+    {
+        try
+        {
+            return Directory.Exists(parent) ? Directory.EnumerateDirectories(parent).ToList() : [];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return [];
         }
     }
 

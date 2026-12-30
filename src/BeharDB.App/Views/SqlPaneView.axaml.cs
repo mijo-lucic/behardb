@@ -68,7 +68,7 @@ public partial class SqlPaneView : UserControl
             return;
         }
 
-        bool run = e.Key == Key.F5 || (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.Control);
+        bool run = e.Key == Key.F5 || (e.Key == Key.Enter && e.KeyModifiers == Shortcuts.Command);
         ICommand? command = run ? _viewModel.PrimaryCommand : e.Key == Key.Escape ? _viewModel.StopCommand : null;
         if (command?.CanExecute(null) == true)
         {

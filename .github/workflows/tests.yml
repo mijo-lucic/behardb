@@ -10,9 +10,15 @@ permissions:
 
 jobs:
   unit:
-    name: Unit tests
-    runs-on: windows-2025
+    name: Unit tests on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # BeharDB runs on all three; each keeps passwords its own way.
+        # The Intel Mac: GitHub has too few Apple silicon runners, and jobs there were cancelled unstarted.
+        os: [windows-2025, ubuntu-26.04, macos-15-intel]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -22,6 +28,17 @@ jobs:
           dotnet-version: '10.0.x'
       - name: Run unit and provider contract tests
         run: dotnet test ./BeharDB.slnx --filter 'Category!=Integration'
+
+  unit-result:
+    # main requires a check named "Unit tests". It passes when the unit tests passed on every system.
+    name: Unit tests
+    needs: unit
+    if: ${{ always() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: Check that the unit tests passed on Windows, Linux and macOS
+        run: test "${{ needs.unit.result }}" = success
 
   postgres-integration:
     name: PostgreSQL integration tests

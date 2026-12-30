@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace BeharDB.Storage;
 
 /// <summary>Preferences of the app itself, kept apart from connections.</summary>
-/// <param name="Theme">system (follow Windows), light or dark.</param>
+/// <param name="Theme">system (follow the system setting), light or dark.</param>
 /// <param name="ColorScheme">The id of a colour scheme, such as behar or ocean.</param>
 public sealed record AppSettings(string Theme = "system", string ColorScheme = "behar");
 

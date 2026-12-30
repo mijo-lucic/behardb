@@ -87,7 +87,7 @@ public sealed partial class UpdateViewModel : ViewModelBase
         {
             if (reportResult)
             {
-                Status?.Invoke("Only BeharDB installed with Setup.exe can update itself.");
+                Status?.Invoke("Only BeharDB installed from a release can update itself.");
             }
             return;
         }

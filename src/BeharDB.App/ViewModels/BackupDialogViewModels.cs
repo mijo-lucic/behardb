@@ -202,7 +202,10 @@ public sealed partial class BackupDialogViewModel : ToolDialogViewModel
         }
         else if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
         {
-            error = "The file name holds characters that a file name cannot have, such as \\ / : * ? \" < > |.";
+            // Windows refuses more characters than macOS and Linux, which refuse only /.
+            error = OperatingSystem.IsWindows()
+                ? "The file name holds characters that a file name cannot have, such as \\ / : * ? \" < > |."
+                : "The file name holds characters that a file name cannot have, such as /.";
         }
         else
         {

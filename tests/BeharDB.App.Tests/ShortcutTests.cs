@@ -23,6 +23,8 @@ public class ShortcutTests
     private const RawInputModifiers Ctrl = RawInputModifiers.Control;
     private const RawInputModifiers CtrlShift = RawInputModifiers.Control | RawInputModifiers.Shift;
 
+    private static readonly RawInputModifiers Undo = SystemKeys.Undo;
+
     private readonly FakeDatabaseProvider _provider = new();
     private readonly ConnectionManager _manager;
     private MainViewModel _main = null!;
@@ -153,7 +155,7 @@ public class ShortcutTests
         Press(PhysicalKey.Enter);
         Assert.Equal("SELECT count()", Editor.Text);
         Assert.Equal(Editor.Text.Length - 1, Editor.CaretOffset);
-        Press(PhysicalKey.Z, Ctrl);
+        Press(PhysicalKey.Z, Undo);
         Assert.Equal("SELECT cou", Editor.Text);
         Assert.Equal(0, _provider.OpenCount);
         Assert.Empty(_provider.Executed);
@@ -199,7 +201,7 @@ public class ShortcutTests
         Assert.EndsWith("where o.id = r.\"Order ID\")", Editor.Text);
         Assert.Equal(reads, _provider.CatalogReads);
         Assert.Empty(_provider.Executed);
-        Press(PhysicalKey.Z, Ctrl);
+        Press(PhysicalKey.Z, Undo);
         Assert.EndsWith("where o.id = r.)", Editor.Text);
     });
 
@@ -327,7 +329,7 @@ public class ShortcutTests
         Press(PhysicalKey.Enter);
         Assert.Equal("select * from \"public\".\"orders\"", Editor.Text);
         Assert.Equal(Editor.Text, QueryTab.SqlText);
-        Press(PhysicalKey.Z, Ctrl);
+        Press(PhysicalKey.Z, Undo);
         Assert.Equal("select * from \"public\".", Editor.Text);
         Assert.Empty(_provider.Executed);
         Assert.Equal(1, _provider.OpenCount);
@@ -801,4 +803,92 @@ public class ShortcutTests
         Assert.Equal(1, asked);
         return Task.CompletedTask;
     });
+
+    [Fact]
+    public async Task On_a_mac_the_shortcuts_use_cmd_and_ctrl_space_stays()
+    {
+        const RawInputModifiers Cmd = RawInputModifiers.Meta;
+        Shortcuts.UseMacKeys = true;
+        try
+        {
+            await InWindow(async () =>
+            {
+                Press(PhysicalKey.T, Ctrl);
+                Assert.Empty(_main.Tabs);
+
+                Press(PhysicalKey.T, Cmd);
+
+                // Every shortcut on screen, the query tab's included, uses Cmd: none was left on Ctrl but Ctrl+Space.
+                var gestures = _window.GetVisualDescendants().Prepend(_window)
+                    .SelectMany(v => v switch
+                    {
+                        Button { HotKey: { } hotKey } => [hotKey],
+                        InputElement input => input.KeyBindings.Select(b => b.Gesture).OfType<KeyGesture>(),
+                        _ => [],
+                    })
+                    .ToList();
+                Assert.Contains(gestures, g => g.Key == Key.S && g.KeyModifiers == KeyModifiers.Meta);
+                Assert.DoesNotContain(gestures, g => g.KeyModifiers.HasFlag(KeyModifiers.Control) && g.Key != Key.Space);
+                Editor.Text = "select 1";
+                Press(PhysicalKey.Enter, Cmd);
+                await (QueryTab.RunCommand.ExecutionTask ?? Task.CompletedTask);
+                Assert.Equal(["select 1"], _provider.Executed);
+                Assert.Equal("select 1", Editor.Text);
+
+                Press(PhysicalKey.W, Cmd);
+                Assert.Empty(_main.Tabs);
+
+                // A Mac keyboard has no Insert, and its delete key is Backspace.
+                int asked = 0;
+                _main.Confirm = _ =>
+                {
+                    asked++;
+                    return Task.FromResult(false);
+                };
+                FocusTree();
+                Press(PhysicalKey.Backspace, Cmd);
+                Assert.Equal(1, asked);
+            });
+
+            Assert.True(Shortcuts.IsDelete(Key.Back, KeyModifiers.Meta));
+            Assert.True(Shortcuts.IsDelete(Key.Delete, KeyModifiers.None)); // fn+Delete, or a PC keyboard
+            Assert.False(Shortcuts.IsDelete(Key.Back, KeyModifiers.None));
+            Assert.True(Shortcuts.IsInsert(Key.I, KeyModifiers.Meta));
+            Assert.Equal("Cmd+I, in the rows", Shortcuts.ForDisplay("Insert, in the rows"));
+            Assert.Contains(HelpDialog.Shortcuts, s => s is { Action: "Delete connection", Keys: "Cmd+Delete (in the tree)" });
+
+            Assert.Equal(KeyModifiers.Control, Shortcuts.Gesture("Ctrl+Space").KeyModifiers);
+            Assert.Equal("Cmd+T, then F5 to run", Shortcuts.ForDisplay("Ctrl+T, then F5 to run"));
+            Assert.Equal("Ctrl+Space in a query", Shortcuts.ForDisplay("Ctrl+Space in a query"));
+            Assert.Contains(HelpDialog.Shortcuts, s => s is { Action: "Close tab", Keys: "Cmd+W" });
+        }
+        finally
+        {
+            Shortcuts.UseMacKeys = false;
+        }
+        Assert.Contains(HelpDialog.Shortcuts, s => s is { Action: "Close tab", Keys: "Ctrl+W" });
+        Assert.False(Shortcuts.IsInsert(Key.I, KeyModifiers.Meta));
+        Assert.Equal("Insert, in the rows", Shortcuts.ForDisplay("Insert, in the rows"));
+    }
+
+    /// <summary>
+    /// A shortcut written as HotKey="Ctrl+S" stays Ctrl on a Mac. Views that the tests do not open are covered here,
+    /// so that a new shortcut cannot miss the Mac until the Mac runner finds it.
+    /// </summary>
+    [Fact]
+    public void Every_ctrl_shortcut_in_the_views_becomes_cmd_on_a_mac()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "BeharDB.slnx")))
+        {
+            root = root.Parent;
+        }
+        Assert.NotNull(root);
+
+        var raw = Directory.EnumerateFiles(Path.Combine(root.FullName, "src", "BeharDB.App"), "*.axaml", SearchOption.AllDirectories)
+            .SelectMany(file => File.ReadLines(file).Select((line, i) => (file: Path.GetFileName(file), line: i + 1, text: line)))
+            .Where(l => System.Text.RegularExpressions.Regex.IsMatch(l.text, @"(HotKey|Gesture)=""Ctrl\+"))
+            .Select(l => $"{l.file}:{l.line}");
+        Assert.Empty(raw); // write {views:Shortcut Ctrl+...} instead
+    }
 }

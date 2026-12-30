@@ -58,7 +58,7 @@
                 </StackPanel>
             </ToggleButton>
             <Border Classes="separator" />
-            <Button Classes="action icon" Command="{Binding SaveCommand}" HotKey="Ctrl+S" AutomationProperties.Name="Save changes">
+            <Button Classes="action icon" Command="{Binding SaveCommand}" HotKey="{views:Shortcut Ctrl+S}" AutomationProperties.Name="Save changes">
                 <ToolTip.Tip>
                     <views:ActionTip Title="Save changes" Keys="Ctrl+S"
                                      Details="Writes all changed, added and deleted rows to the database, or none of them if one fails." />
@@ -103,7 +103,7 @@
                      FontFamily="Cascadia Code,Consolas,monospace" FontSize="12" VerticalContentAlignment="Center">
                 <TextBox.KeyBindings>
                     <KeyBinding Gesture="Enter" Command="{Binding ApplyFilterCommand}" />
-                    <KeyBinding Gesture="Ctrl+Enter" Command="{Binding ApplyFilterCommand}" />
+                    <KeyBinding Gesture="{views:Shortcut Ctrl+Enter}" Command="{Binding ApplyFilterCommand}" />
                 </TextBox.KeyBindings>
             </TextBox>
             <Button Classes="action icon" Command="{Binding ApplyFilterCommand}" Grid.Column="1" Margin="6,0,0,0" AutomationProperties.Name="Apply filter">

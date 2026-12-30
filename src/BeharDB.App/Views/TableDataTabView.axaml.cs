@@ -77,9 +77,9 @@ public partial class TableDataTabView : UserControl, ITabView
 
         ICommand? command = (e.Key, e.KeyModifiers) switch
         {
-            (Key.Delete, KeyModifiers.None) when !ResultSet.IsEditingCell => vm.DeleteRowsCommand,
-            (Key.Insert, KeyModifiers.None) => vm.AddRowCommand,
-            (Key.D0 or Key.NumPad0, KeyModifiers.Control) => vm.SetNullCommand,
+            var (key, modifiers) when Shortcuts.IsDelete(key, modifiers) && !ResultSet.IsEditingCell => vm.DeleteRowsCommand,
+            var (key, modifiers) when Shortcuts.IsInsert(key, modifiers) => vm.AddRowCommand,
+            (Key.D0 or Key.NumPad0, var modifiers) when modifiers == Shortcuts.Command => vm.SetNullCommand,
             _ => null,
         };
         if (command?.CanExecute(null) == true)

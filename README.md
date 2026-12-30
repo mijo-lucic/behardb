@@ -2,11 +2,11 @@
 
 [![Tests status on main](https://github.com/mijo-lucic/behardb/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/mijo-lucic/behardb/actions/workflows/tests.yml)
 
-BeharDB is a free desktop database manager for PostgreSQL on Windows. It combines a schema browser with tabs for running SQL scripts and editing table data.
+BeharDB is a free desktop database manager for PostgreSQL on Windows, macOS and Linux. It combines a schema browser with tabs for running SQL scripts and editing table data.
 
 ## Basic features
 
-- **Connection profiles** — Test, save, and manage PostgreSQL connections. BeharDB stores profiles locally and encrypts saved passwords with Windows DPAPI for the current user.
+- **Connection profiles** — Test, save, and manage PostgreSQL connections. BeharDB stores profiles locally and keeps saved passwords where the system keeps passwords: encrypted with DPAPI for the current user on Windows, in the login keychain on macOS, and in the desktop keyring (GNOME Keyring, KWallet or another Secret Service) on Linux. A Linux system without a keyring gets a file that only your user can read, as PostgreSQL does with `.pgpass`.
 - **Object browser** — Expand a connection to explore schemas, tables, views, and materialized views. Double-click a table or view to open its rows.
 - **SQL editor** — Write SQL with syntax highlighting. Run a whole script or just the selected text, cancel a running query, and inspect result sets, row counts, execution times, and errors.
 - **SQL files** — Press `Ctrl+O` to open a `.sql` file in a query tab on the selected connection; nothing runs until you say so. `Ctrl+S` saves it in the encoding it had, and saves a new query under a name you choose. A dot marks a file with unsaved changes, and BeharDB asks before you close it. Files can be up to 10 MB. `psql` commands such as `\i`, and the data of `COPY … FROM stdin`, do not run in a query tab: use **Restore…** for a script made by `pg_dump`.
@@ -15,21 +15,48 @@ BeharDB is a free desktop database manager for PostgreSQL on Windows. It combine
 - **SQL preview** — View and modify the query behind the grid. The grid refreshes automatically when you pause typing, and custom query results are read-only.
 - **Row editing** — Enable edit mode on a table with a primary key to add, update, or delete rows. Discard pending changes or save them together in one transaction.
 - **All databases of a server** — Select **Show all databases** in a connection's settings to list every database of its server under the connection, like DBeaver. Each opens its own session for queries, tables, backup and restore, and right-clicking offers **Create database…** and, on a database, **Delete database…**, which leaves the connection in place.
-- **Backup and restore** — Right-click a connection and choose **Backup…** to save its database as a SQL script or a compressed archive, named `dump-<database>-<date>` in your user folder by default. **Restore…** loads such a file into a database on the same server, which it creates if it does not exist. Select **Delete the database first and create it empty** to replace what is there. BeharDB uses PostgreSQL's own `pg_dump`, `pg_restore`, and `psql` instead of shipping them: it finds them on `PATH` or under `C:\Program Files\PostgreSQL`, and `pg_dump` must be the same major version as the server or newer.
+- **Backup and restore** — Right-click a connection and choose **Backup…** to save its database as a SQL script or a compressed archive, named `dump-<database>-<date>` in your user folder by default. **Restore…** loads such a file into a database on the same server, which it creates if it does not exist. Select **Delete the database first and create it empty** to replace what is there. BeharDB uses PostgreSQL's own `pg_dump`, `pg_restore`, and `psql` instead of shipping them: it finds them on `PATH` or where PostgreSQL usually installs them (`C:\Program Files\PostgreSQL` on Windows; Homebrew, Postgres.app and `/Library/PostgreSQL` on macOS; `/usr/lib/postgresql` and `/usr/pgsql-*` on Linux), and `pg_dump` must be the same major version as the server or newer.
 
 ## Install
 
-Download `BeharDB-win-Setup.exe` from the [latest release](https://github.com/mijo-lucic/behardb/releases/latest) and run it. It installs BeharDB for your Windows user, with no administrator rights, and adds it to the Start menu. If the .NET 10 desktop runtime is missing, Setup installs it first.
+Download BeharDB for your system from the [latest release](https://github.com/mijo-lucic/behardb/releases/latest).
 
-The installer is not signed, so Windows SmartScreen may warn about it. Select **More info**, then **Run anyway**.
+### Windows
 
-BeharDB looks for a new version when it starts and every four hours, and you can select **Check for updates** in the status bar at any time. A new version downloads in the background. A banner then offers to restart into it; if you choose **Later**, it installs the next time you start BeharDB. To uninstall, remove BeharDB in **Settings > Apps**. Your saved connections stay in `%APPDATA%\BeharDB`.
+Download `BeharDB-win-Setup.exe` and run it. It installs BeharDB for your Windows user, with no administrator rights, and adds it to the Start menu. If the .NET 10 desktop runtime is missing, Setup installs it first.
+
+The installer is not signed, so Windows SmartScreen may warn about it. Select **More info**, then **Run anyway**. To uninstall, remove BeharDB in **Settings > Apps**.
+
+### macOS
+
+Download `BeharDB-osx-arm64-Setup.pkg` for a Mac with Apple silicon (M1 or newer), or `BeharDB-osx-x64-Setup.pkg` for an Intel Mac, and open it. It installs BeharDB in Applications.
+
+The package is not signed by Apple, so macOS blocks it the first time. Open **System Settings > Privacy & Security**, scroll to the message about BeharDB and select **Open Anyway**. To uninstall, move BeharDB from Applications to the Trash.
+
+On a Mac the shortcuts use `Cmd` where this README says `Ctrl`, except `Ctrl+Space`, which stays `Ctrl` because `Cmd+Space` opens Spotlight. A Mac keyboard has no `Insert` key and its `delete` key erases backwards, so to add a row press `Cmd+I`, and to delete rows or a connection press `Cmd+Delete`. The keyboard shortcuts (`F1`) show the keys of your system. Function keys such as `F5` need `fn` on most Mac keyboards; `Cmd+Enter` runs a query and `Cmd+R` refreshes without them.
+
+### Linux
+
+Download `BeharDB-linux-x64.AppImage`, make it executable and run it:
+
+```shell
+chmod +x BeharDB-linux-x64.AppImage
+./BeharDB-linux-x64.AppImage
+```
+
+It needs nothing else installed, apart from FUSE 2, which most desktops have. If it does not start on Ubuntu, install it with `sudo apt install libfuse2t64` (`libfuse2` before Ubuntu 24.04). To uninstall, delete the AppImage.
+
+### Updates and your data
+
+BeharDB looks for a new version when it starts and every four hours, and you can select **Check for updates** in the status bar at any time. A new version downloads in the background. A banner then offers to restart into it; if you choose **Later**, it installs the next time you start BeharDB.
+
+Your saved connections stay when you uninstall, in `%APPDATA%\BeharDB` on Windows, `~/Library/Application Support/BeharDB` on macOS and `~/.config/BeharDB` on Linux.
 
 ## Getting Started
 
 ### Prerequisites
 
-- Windows with the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) installed
+- Windows, macOS or Linux with the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) installed
 - Git to clone the repository
 - Internet access to download NuGet packages on the first build
 
@@ -37,18 +64,18 @@ You can build and launch BeharDB without a database. To work with data, you'll n
 
 ### Build and run from source
 
-Open PowerShell and clone the repository. If you already have the source, open PowerShell in the folder containing `BeharDB.slnx` and skip this step.
+Open a terminal and clone the repository. If you already have the source, open the terminal in the folder containing `BeharDB.slnx` and skip this step.
 
-```powershell
+```shell
 git clone https://github.com/mijo-lucic/behardb.git
-Set-Location behardb
+cd behardb
 ```
 
 Build the desktop app, then launch it. The build restores NuGet packages automatically.
 
-```powershell
-dotnet build .\src\BeharDB.App\BeharDB.App.csproj
-dotnet run --project .\src\BeharDB.App\BeharDB.App.csproj --no-build
+```shell
+dotnet build src/BeharDB.App/BeharDB.App.csproj
+dotnet run --project src/BeharDB.App/BeharDB.App.csproj --no-build
 ```
 
 ### Connect to PostgreSQL
@@ -82,31 +109,33 @@ Suggestions use committed metadata from the tab's connection and its default sea
 
 ## Testing
 
-Run these commands in PowerShell from the repository root.
+Run these commands in a terminal from the repository root. They work in PowerShell and in a Unix shell.
 
 ### Unit tests
 
 Run the unit tests and provider contract tests with the solution-wide filter below. These tests can run without Docker or a PostgreSQL server.
 
-```powershell
-dotnet test .\BeharDB.slnx --filter 'Category!=Integration'
+```shell
+dotnet test BeharDB.slnx --filter 'Category!=Integration'
 ```
+
+On Linux the keyring tests run only in a desktop session with a keyring; elsewhere they are skipped.
 
 ### PostgreSQL integration tests
 
-1. Install Docker Desktop and start it in Linux container mode.
+1. Install Docker (Docker Desktop on Windows and macOS) and start it, in Linux container mode on Windows.
 2. Run `docker info --format '{{.OSType}}'` and confirm it reports `linux`.
 3. Run the integration tests.
 
-```powershell
-dotnet test .\tests\BeharDB.Providers.PostgreSql.Tests\BeharDB.Providers.PostgreSql.Tests.csproj --filter 'Category=Integration'
+```shell
+dotnet test tests/BeharDB.Providers.PostgreSql.Tests/BeharDB.Providers.PostgreSql.Tests.csproj --filter 'Category=Integration'
 ```
 
 Testcontainers starts a temporary `postgres:18-alpine` container, creates the test database, and removes the container when the tests finish. It pulls the image on the first run if it isn't cached.
 
-To test a different PostgreSQL version, set `BEHARDB_TEST_PG_IMAGE` in the same PowerShell session before running the command. For example, use `$env:BEHARDB_TEST_PG_IMAGE = 'postgres:17-alpine'`. Clear the variable with `Remove-Item Env:BEHARDB_TEST_PG_IMAGE` to restore the default.
+To test a different PostgreSQL version, set `BEHARDB_TEST_PG_IMAGE` before running the command: `$env:BEHARDB_TEST_PG_IMAGE = 'postgres:17-alpine'` in PowerShell, or `export BEHARDB_TEST_PG_IMAGE=postgres:17-alpine` in a Unix shell. Clear it (`Remove-Item Env:BEHARDB_TEST_PG_IMAGE`, or `unset BEHARDB_TEST_PG_IMAGE`) to restore the default.
 
-With Docker running, use `dotnet test .\BeharDB.slnx` to run the full suite.
+With Docker running, use `dotnet test BeharDB.slnx` to run the full suite.
 
 ## Releasing
 
@@ -114,10 +143,10 @@ The home page of BeharDB shows what is new in each version. Before you tag a rel
 
 Releases are built by the [Release workflow](.github/workflows/release.yml). To publish a new version, tag a commit on `main` with the version and push the tag:
 
-```powershell
+```shell
 git tag v1.1.0
 git push origin v1.1.0
 ```
 
-The workflow runs the unit tests, builds the installer with [Velopack](https://velopack.io), and publishes it as a GitHub release with a small delta update from the previous release. Installed copies of BeharDB find the release within four hours, or right away with **Check for updates**. Use a higher version for each release: BeharDB offers only versions newer than the one it runs.
+The workflow runs the unit tests, builds the Windows installer, the Linux AppImage and the macOS packages with [Velopack](https://velopack.io), and publishes them as one GitHub release, each with a small delta update from the previous release. Each system has its own update channel: `win`, `linux-x64`, `osx-arm64` and `osx-x64`. Installed copies of BeharDB find the release within four hours, or right away with **Check for updates**. Use a higher version for each release: BeharDB offers only versions newer than the one it runs.
 

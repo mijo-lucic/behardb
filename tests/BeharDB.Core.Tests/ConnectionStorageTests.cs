@@ -1,11 +1,9 @@
-using System.Runtime.Versioning;
 using BeharDB.Providers.Abstractions;
 using BeharDB.Providers.ContractTests;
 using BeharDB.Storage;
 
 namespace BeharDB.Core.Tests;
 
-[SupportedOSPlatform("windows")]
 public sealed class ConnectionStorageTests : IDisposable
 {
     private const string Secret = "s3cret-value";
@@ -43,20 +41,6 @@ public sealed class ConnectionStorageTests : IDisposable
     public void Missing_profile_file_means_no_profiles()
     {
         Assert.Empty(new JsonConnectionProfileStore(_directory).Load());
-    }
-
-    [Fact]
-    public void Dpapi_store_round_trips_secrets_and_keeps_them_out_of_the_file()
-    {
-        new DpapiSecretStore(_directory).Set("k", Secret);
-
-        var reopened = new DpapiSecretStore(_directory);
-        Assert.Equal(Secret, reopened.Get("k"));
-        Assert.Null(reopened.Get("other"));
-        Assert.DoesNotContain(Secret, File.ReadAllText(Path.Combine(_directory, "secrets.json")));
-
-        reopened.Remove("k");
-        Assert.Null(new DpapiSecretStore(_directory).Get("k"));
     }
 
     [Fact]

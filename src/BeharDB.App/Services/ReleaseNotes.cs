@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using BeharDB.App.Views;
 
 namespace BeharDB.App.Services;
 
@@ -26,6 +27,7 @@ public static class ReleaseNotes
             "Selected text in the SQL editor is easy to read in every colour scheme.",
             "Tables are easier to read: compact rows, a calmer selection and numbers aligned to the right.",
             "This home page. Click the blossom in the toolbar to open it.",
+            "BeharDB runs on macOS and Linux too. Passwords are kept in the keychain of the Mac, or in the keyring of the Linux desktop.",
         ]),
         new("1.2.0",
         [
@@ -48,6 +50,9 @@ public static class ReleaseNotes
     {
         string? newest = All.FirstOrDefault(n => n.Version is not null)?.Version;
         bool isNewer = Version.TryParse(currentVersion, out var current) && Version.TryParse(newest, out var listed) && current > listed;
-        return All.Select(n => n.Version is null && isNewer ? n with { Heading = currentVersion } : n).ToList();
+        return All
+            .Select(n => n.Version is null && isNewer ? n with { Heading = currentVersion } : n)
+            .Select(n => n with { Changes = n.Changes.Select(Shortcuts.ForProse).ToList() })
+            .ToList();
     }
 }

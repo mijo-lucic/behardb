@@ -1,7 +1,11 @@
 name: Release
 
-# Pushing a tag such as v1.1.0 builds the installer and publishes it as a GitHub release.
-# Installed copies of BeharDB look for new releases here and offer to update.
+# Pushing a tag such as v1.1.0 builds BeharDB for Windows, Linux and macOS and publishes it as one GitHub release.
+# The Windows job creates the release; the others add their packages to it, one after another.
+# A failed Linux or macOS job leaves the Windows release in place.
+# Installed copies of BeharDB look for new releases here and offer to update. Each system has its own
+# Velopack channel: win (as before), linux-x64, osx-arm64 and osx-x64. Except for win, the channel is part of
+# the file names, so the packages of two channels never share a name.
 on:
   push:
     tags: ['v*']
@@ -14,8 +18,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
-    name: Build and publish the installer
+  windows:
+    name: Windows installer
     runs-on: windows-2025
     timeout-minutes: 30
     env:
@@ -69,3 +73,103 @@ jobs:
         run: |
           vpk upload github --repoUrl ${{ github.server_url }}/${{ github.repository }} --token ${{ secrets.GITHUB_TOKEN }} `
             --outputDir releases --tag ${{ github.ref_name }} --releaseName "BeharDB $env:VERSION" --publish
+
+  linux:
+    name: Linux AppImage
+    needs: windows
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    env:
+      VPK_VERSION: 1.2.161
+      CHANNEL: linux-x64
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Read the version from the tag
+        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+
+      - name: Publish BeharDB
+        # Self-contained: a Linux desktop seldom has the .NET runtime, and an AppImage has no installer to add it.
+        run: |
+          dotnet publish ./src/BeharDB.App/BeharDB.App.csproj -c Release -r linux-x64 --self-contained true \
+            -p:Version="$VERSION" -p:DebugType=None -o publish
+          rm -f publish/*.pdb publish/*.dbg
+
+      - name: Install vpk, and mksquashfs that it builds the AppImage with
+        run: |
+          dotnet tool install -g vpk --version "$VPK_VERSION"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq squashfs-tools
+
+      - name: Download the previous release, for a small delta update
+        continue-on-error: true
+        run: vpk download github --repoUrl "${{ github.server_url }}/${{ github.repository }}" --token "${{ secrets.GITHUB_TOKEN }}" --channel "$CHANNEL" --outputDir releases
+
+      - name: Build the AppImage
+        run: |
+          vpk pack --packId BeharDB --packVersion "$VERSION" --packDir publish --mainExe BeharDB.App \
+            --packTitle BeharDB --packAuthors BeharDB --icon build/icons/behardb.png --categories Development \
+            --channel "$CHANNEL" --outputDir releases
+
+      - name: Add it to the GitHub release
+        run: |
+          vpk upload github --repoUrl "${{ github.server_url }}/${{ github.repository }}" --token "${{ secrets.GITHUB_TOKEN }}" \
+            --channel "$CHANNEL" --outputDir releases --tag "$GITHUB_REF_NAME" --releaseName "BeharDB $VERSION" --merge --publish
+
+  macos:
+    name: macOS package (${{ matrix.rid }})
+    # After the Linux job, so that two jobs never add files at once, but also when that job failed.
+    needs: [windows, linux]
+    if: ${{ !cancelled() && needs.windows.result == 'success' }}
+    # The Intel Mac builds for Apple silicon too. GitHub has too few Apple silicon runners: jobs there were cancelled unstarted.
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    strategy:
+      # One at a time, so that two jobs never add files to the release at once.
+      max-parallel: 1
+      matrix:
+        rid: [osx-arm64, osx-x64]
+    env:
+      VPK_VERSION: 1.2.161
+      CHANNEL: ${{ matrix.rid }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Read the version from the tag
+        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+
+      - name: Publish BeharDB
+        run: |
+          dotnet publish ./src/BeharDB.App/BeharDB.App.csproj -c Release -r "${{ matrix.rid }}" --self-contained true \
+            -p:Version="$VERSION" -p:DebugType=None -o publish
+          rm -f publish/*.pdb
+          rm -rf publish/*.dSYM
+
+      - name: Install vpk
+        run: dotnet tool install -g vpk --version "$VPK_VERSION"
+
+      - name: Download the previous release, for a small delta update
+        continue-on-error: true
+        run: vpk download github --repoUrl "${{ github.server_url }}/${{ github.repository }}" --token "${{ secrets.GITHUB_TOKEN }}" --channel "$CHANNEL" --outputDir releases
+
+      - name: Build the app bundle and its installer
+        # Not signed or notarized: there is no Apple Developer ID yet. The README says how to open it the first time.
+        run: |
+          vpk pack --packId BeharDB --packVersion "$VERSION" --packDir publish --mainExe BeharDB.App \
+            --packTitle BeharDB --packAuthors BeharDB --icon build/icons/behardb.icns --bundleId app.behardb.BeharDB \
+            --runtime "${{ matrix.rid }}" --channel "$CHANNEL" --outputDir releases
+
+      - name: Add it to the GitHub release
+        run: |
+          vpk upload github --repoUrl "${{ github.server_url }}/${{ github.repository }}" --token "${{ secrets.GITHUB_TOKEN }}" \
+            --channel "$CHANNEL" --outputDir releases --tag "$GITHUB_REF_NAME" --releaseName "BeharDB $VERSION" --merge --publish
