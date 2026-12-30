@@ -23,6 +23,9 @@ public class ShortcutTests
     private const RawInputModifiers Ctrl = RawInputModifiers.Control;
     private const RawInputModifiers CtrlShift = RawInputModifiers.Control | RawInputModifiers.Shift;
 
+    // Undo in the editor is the system's own key, not one of BeharDB's: Cmd+Z on a Mac, Ctrl+Z elsewhere.
+    private static readonly RawInputModifiers Undo = OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
+
     private readonly FakeDatabaseProvider _provider = new();
     private readonly ConnectionManager _manager;
     private MainViewModel _main = null!;
@@ -153,7 +156,7 @@ public class ShortcutTests
         Press(PhysicalKey.Enter);
         Assert.Equal("SELECT count()", Editor.Text);
         Assert.Equal(Editor.Text.Length - 1, Editor.CaretOffset);
-        Press(PhysicalKey.Z, Ctrl);
+        Press(PhysicalKey.Z, Undo);
         Assert.Equal("SELECT cou", Editor.Text);
         Assert.Equal(0, _provider.OpenCount);
         Assert.Empty(_provider.Executed);
@@ -199,7 +202,7 @@ public class ShortcutTests
         Assert.EndsWith("where o.id = r.\"Order ID\")", Editor.Text);
         Assert.Equal(reads, _provider.CatalogReads);
         Assert.Empty(_provider.Executed);
-        Press(PhysicalKey.Z, Ctrl);
+        Press(PhysicalKey.Z, Undo);
         Assert.EndsWith("where o.id = r.)", Editor.Text);
     });
 
@@ -327,7 +330,7 @@ public class ShortcutTests
         Press(PhysicalKey.Enter);
         Assert.Equal("select * from \"public\".\"orders\"", Editor.Text);
         Assert.Equal(Editor.Text, QueryTab.SqlText);
-        Press(PhysicalKey.Z, Ctrl);
+        Press(PhysicalKey.Z, Undo);
         Assert.Equal("select * from \"public\".", Editor.Text);
         Assert.Empty(_provider.Executed);
         Assert.Equal(1, _provider.OpenCount);
