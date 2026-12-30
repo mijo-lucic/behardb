@@ -37,6 +37,12 @@ public sealed record ConnectionProfile
     public string? Environment { get; init; }
 
     /// <summary>
+    /// Where the connection stands in the list, first to last. Connections that were never moved
+    /// share 0 and stand in name order before the others.
+    /// </summary>
+    public int Position { get; init; }
+
+    /// <summary>
     /// Only read through this connection: the connection manager then opens sessions that refuse changes,
     /// and does not restore, create or delete databases.
     /// </summary>

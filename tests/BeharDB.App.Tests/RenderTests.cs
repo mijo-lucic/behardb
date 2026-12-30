@@ -158,7 +158,11 @@ public class RenderTests(AvaloniaTestSession avalonia)
 
             // 5. Backup and restore dialogs, the second with a restore error.
             var profile = manager.GetProfiles()[0] with { Database = "orders" };
-            var backup = new BackupDialog { DataContext = new BackupDialogViewModel(manager, profile, new DateTime(2026, 12, 29, 11, 39, 0)) };
+            provider.BackupSchemas.Clear();
+            provider.BackupSchemas.AddRange([new("orders", true), new("orders_migration", false), new("public", true)]);
+            var backupViewModel = new BackupDialogViewModel(manager, profile, new DateTime(2026, 12, 29, 11, 39, 0));
+            backupViewModel.LoadSchemasAsync().GetAwaiter().GetResult();
+            var backup = new BackupDialog { DataContext = backupViewModel };
             backup.Show();
             Save(backup, $"backup-{theme}.png");
             backup.Close();

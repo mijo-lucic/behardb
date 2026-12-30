@@ -19,6 +19,7 @@ public partial class HelpDialog : Window
         new("New connection", "Ctrl+Shift+N"),
         new("Edit connection", "F4"),
         new("Delete connection", "Delete (in the tree)"),
+        new("Move a connection up or down", "Alt+Up or Alt+Down (in the tree)"),
         new("Disconnect", "Ctrl+Shift+D"),
         new("Refresh", "Ctrl+R, or F5 in the tree"),
         new("New query", "Ctrl+T or Ctrl+N"),

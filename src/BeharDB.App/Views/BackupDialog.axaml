@@ -13,21 +13,48 @@
     <Grid Margin="20" RowDefinitions="*,Auto">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="14">
-                <Grid ColumnDefinitions="110,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="8" ColumnSpacing="8"
+                <Grid ColumnDefinitions="110,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="8" ColumnSpacing="8"
                       IsEnabled="{Binding IsIdle}">
                     <TextBlock Grid.Row="0" Text="Database" VerticalAlignment="Center" />
                     <TextBlock Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding ConnectionText}"
                                VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
 
-                    <TextBlock Grid.Row="1" Text="Folder" VerticalAlignment="Center" />
-                    <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Folder}" />
-                    <Button Grid.Row="1" Grid.Column="2" Content="Browse…" Command="{Binding BrowseFolderCommand}" />
+                    <TextBlock Grid.Row="1" Text="Schemas" VerticalAlignment="Top" Margin="0,6,0,0"
+                               IsVisible="{Binding HasSchemas}" />
+                    <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Spacing="6" IsVisible="{Binding ShowsSchemas}">
+                        <Border BorderBrush="{DynamicResource BeharBorderBrush}" BorderThickness="1" CornerRadius="4"
+                                IsVisible="{Binding HasSchemas}">
+                            <ScrollViewer MaxHeight="150" VerticalScrollBarVisibility="Auto">
+                                <ItemsControl ItemsSource="{Binding Schemas}" Margin="8,4">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:BackupSchemaOption">
+                                            <!-- A TextBlock, since text content would take the _ of a name as an access key. -->
+                                            <CheckBox IsChecked="{Binding IsSelected}" AutomationProperties.Name="{Binding Name}">
+                                                <TextBlock Text="{Binding Label}" />
+                                            </CheckBox>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Border>
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                            <TextBlock Text="{Binding SchemasText}" TextWrapping="Wrap" VerticalAlignment="Center" Opacity="0.75" />
+                            <Button Grid.Column="1" Content="All" Command="{Binding SelectAllSchemasCommand}"
+                                    IsVisible="{Binding HasSchemas}" ToolTip.Tip="Back up every schema" />
+                            <Button Grid.Column="2" Content="None" Command="{Binding SelectNoSchemasCommand}"
+                                    IsVisible="{Binding HasSchemas}" ToolTip.Tip="Uncheck every schema" />
+                        </Grid>
+                    </StackPanel>
 
-                    <TextBlock Grid.Row="2" Text="File name" VerticalAlignment="Center" />
-                    <TextBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding FileName}" />
+                    <TextBlock Grid.Row="2" Text="Folder" VerticalAlignment="Center" />
+                    <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding Folder}" />
+                    <Button Grid.Row="2" Grid.Column="2" Content="Browse…" Command="{Binding BrowseFolderCommand}" />
 
-                    <TextBlock Grid.Row="3" Text="Format" VerticalAlignment="Center" />
-                    <ComboBox Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" HorizontalAlignment="Stretch"
+                    <TextBlock Grid.Row="3" Text="File name" VerticalAlignment="Center" />
+                    <TextBox Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding FileName}" />
+
+                    <TextBlock Grid.Row="4" Text="Format" VerticalAlignment="Center" />
+                    <ComboBox Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2" HorizontalAlignment="Stretch"
                               ItemsSource="{Binding Formats}" SelectedItem="{Binding SelectedFormat}">
                         <ComboBox.ItemTemplate>
                             <DataTemplate x:DataType="vm:BackupFormatOption">
@@ -36,12 +63,12 @@
                         </ComboBox.ItemTemplate>
                     </ComboBox>
 
-                    <CheckBox Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2" IsChecked="{Binding SkipOwnership}"
+                    <CheckBox Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="2" IsChecked="{Binding SkipOwnership}"
                               Content="Leave out owners and privileges"
                               ToolTip.Tip="Restores on a server that does not have the same users, for example a local one." />
 
-                    <TextBlock Grid.Row="5" Text="Client tools" VerticalAlignment="Center" />
-                    <TextBox Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding ToolsDirectory}"
+                    <TextBlock Grid.Row="6" Text="Client tools" VerticalAlignment="Center" />
+                    <TextBox Grid.Row="6" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding ToolsDirectory}"
                              PlaceholderText="{x:Static views:PlatformText.PgDumpFolderHint}" />
                 </Grid>
 

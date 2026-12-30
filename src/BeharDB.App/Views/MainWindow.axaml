@@ -184,6 +184,10 @@
                         <MenuItem Header="Edit connection…" Command="{Binding EditConnectionCommand}" IsVisible="{Binding HasSelectedConnection}"
                                   InputGesture="F4" />
                         <MenuItem Header="Delete connection…" Command="{Binding DeleteConnectionCommand}" IsVisible="{Binding HasSelectedConnection}" />
+                        <MenuItem Header="Move up" Command="{Binding MoveConnectionUpCommand}" InputGesture="Alt+Up"
+                                  IsVisible="{Binding HasSelectedConnection}" />
+                        <MenuItem Header="Move down" Command="{Binding MoveConnectionDownCommand}" InputGesture="Alt+Down"
+                                  IsVisible="{Binding HasSelectedConnection}" />
                         <Separator IsVisible="{Binding HasSelectedConnection}" />
                         <MenuItem Header="View data" Command="{Binding OpenTableDataCommand}" IsVisible="{Binding IsTableSelected}"
                                   InputGesture="Enter" />
@@ -204,6 +208,8 @@
                 <TreeView.KeyBindings>
                     <KeyBinding Gesture="Delete" Command="{Binding DeleteConnectionCommand}" />
                     <KeyBinding Gesture="F5" Command="{Binding RefreshCommand}" />
+                    <KeyBinding Gesture="Alt+Up" Command="{Binding MoveConnectionUpCommand}" />
+                    <KeyBinding Gesture="Alt+Down" Command="{Binding MoveConnectionDownCommand}" />
                     <!-- Not executable on schemas and connections, where Enter keeps expanding the node. -->
                     <KeyBinding Gesture="Enter" Command="{Binding OpenTableDataCommand}" />
                 </TreeView.KeyBindings>

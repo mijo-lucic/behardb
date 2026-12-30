@@ -35,6 +35,11 @@ internal static partial class PostgreSqlBackup
         {
             args.AddRange(["--no-owner", "--no-privileges"]);
         }
+        foreach (string schema in request.Schemas ?? [])
+        {
+            // Quoted, the pattern is this one name exactly, in its own case, even with * or ? in it.
+            args.AddRange(["--schema", $"\"{schema.Replace("\"", "\"\"")}\""]);
+        }
         args.AddRange(ConnectionArgs(profile, database));
 
         // Write next to the target and move it into place only when pg_dump succeeded,
@@ -167,6 +172,26 @@ internal static partial class PostgreSqlBackup
 
     private static bool IsConnectionError(string line) =>
         line.Contains("connection to server", StringComparison.Ordinal);
+
+    public static async Task<IReadOnlyList<BackupSchema>> ListSchemasAsync(ConnectionProfile profile, CancellationToken ct)
+    {
+        // The schemas pg_dump backs up when none are named: all but pg_catalog, pg_toast and the like.
+        const string sql = """
+            select nspname, has_schema_privilege(oid, 'USAGE')
+            from pg_namespace
+            where nspname !~ '^pg_' and nspname <> 'information_schema'
+            order by nspname
+            """;
+        await using var dataSource = NpgsqlDataSource.Create(PostgreSqlProvider.BuildConnectionString(profile));
+        await using var command = dataSource.CreateCommand(sql);
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        var schemas = new List<BackupSchema>();
+        while (await reader.ReadAsync(ct))
+        {
+            schemas.Add(new BackupSchema(reader.GetString(0), reader.GetBoolean(1)));
+        }
+        return schemas;
+    }
 
     private static async Task<int> GetServerMajorVersionAsync(ConnectionProfile profile, CancellationToken ct)
     {

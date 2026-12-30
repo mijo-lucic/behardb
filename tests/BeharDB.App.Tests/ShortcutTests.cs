@@ -815,7 +815,7 @@ public class ShortcutTests
         var items = RightClick("dev");
         Assert.Same(connection, _main.SelectedNode);
         Assert.Equal(
-            ["Connect", "Edit connection…", "Delete connection…", "New query", "Open SQL file…", "Refresh", "Backup…", "Restore…", "New connection…"],
+            ["Connect", "Edit connection…", "Delete connection…", "Move up", "Move down", "New query", "Open SQL file…", "Refresh", "Backup…", "Restore…", "New connection…"],
             items.Keys);
         ClickItem(items["Connect"]);
         await (_main.ConnectCommand.ExecutionTask ?? Task.CompletedTask);
@@ -852,6 +852,25 @@ public class ShortcutTests
         ClickItem(items["View data"]);
         await LoadingDone();
         Assert.Equal("orders", TableTab.Table.Name);
+    });
+
+    [Fact]
+    public Task Alt_and_the_arrows_move_the_connection_in_the_tree() => InWindow(() =>
+    {
+        _manager.Save(new ConnectionProfile { Name = "added later", ProviderId = "fake" });
+        _main.Connections.Add(new MainViewModel(_manager).Connections[1]);
+        _main.SelectedNode = _main.Connections[1];
+        Dispatcher.UIThread.RunJobs();
+        _window.GetVisualDescendants().OfType<TreeViewItem>().Last().Focus();
+        Dispatcher.UIThread.RunJobs();
+
+        Press(PhysicalKey.ArrowUp, RawInputModifiers.Alt);
+        Assert.Equal(["added later", "dev"], _main.Connections.Select(c => c.Title));
+        Assert.Equal("added later", _main.SelectedNode?.Title);
+
+        Press(PhysicalKey.ArrowDown, RawInputModifiers.Alt);
+        Assert.Equal(["dev", "added later"], _main.Connections.Select(c => c.Title));
+        return Task.CompletedTask;
     });
 
     [Fact]
@@ -927,6 +946,7 @@ public class ShortcutTests
             Assert.True(Shortcuts.IsInsert(Key.I, KeyModifiers.Meta));
             Assert.Equal("Cmd+I, in the rows", Shortcuts.ForDisplay("Insert, in the rows"));
             Assert.Contains(HelpDialog.Shortcuts, s => s is { Action: "Delete connection", Keys: "Cmd+Delete (in the tree)" });
+            Assert.Contains(HelpDialog.Shortcuts, s => s.Keys == "Option+Up or Option+Down (in the tree)");
 
             Assert.Equal(KeyModifiers.Control, Shortcuts.Gesture("Ctrl+Space").KeyModifiers);
             Assert.Equal("Cmd+T, then F5 to run", Shortcuts.ForDisplay("Ctrl+T, then F5 to run"));

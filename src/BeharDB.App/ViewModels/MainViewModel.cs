@@ -28,7 +28,7 @@ public partial class MainViewModel : ViewModelBase
             Status = text => StatusText = text,
             ConfirmRestart = ConfirmExitAsync,
         };
-        foreach (var profile in manager.GetProfiles().OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase))
+        foreach (var profile in manager.GetProfiles())
         {
             Connections.Add(CreateNode(profile));
         }
@@ -49,6 +49,8 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(EditConnectionCommand))]
     [NotifyCanExecuteChangedFor(nameof(DeleteConnectionCommand))]
+    [NotifyCanExecuteChangedFor(nameof(MoveConnectionUpCommand))]
+    [NotifyCanExecuteChangedFor(nameof(MoveConnectionDownCommand))]
     [NotifyCanExecuteChangedFor(nameof(ConnectCommand))]
     [NotifyCanExecuteChangedFor(nameof(DisconnectCommand))]
     [NotifyCanExecuteChangedFor(nameof(RefreshCommand))]
@@ -352,6 +354,38 @@ public partial class MainViewModel : ViewModelBase
         return node.EnsureLoadedAsync();
     }
 
+    private bool CanMoveConnectionUp => SelectedConnection is { } node && Connections.IndexOf(node) > 0;
+
+    private bool CanMoveConnectionDown => SelectedConnection is { } node && Connections.IndexOf(node) is var i and >= 0 && i < Connections.Count - 1;
+
+    /// <summary>Moves the selected connection one place up in the tree, and keeps that order.</summary>
+    [RelayCommand(CanExecute = nameof(CanMoveConnectionUp))]
+    private void MoveConnectionUp() => MoveSelectedConnection(-1);
+
+    /// <summary>Moves the selected connection one place down in the tree, and keeps that order.</summary>
+    [RelayCommand(CanExecute = nameof(CanMoveConnectionDown))]
+    private void MoveConnectionDown() => MoveSelectedConnection(1);
+
+    private void MoveSelectedConnection(int by)
+    {
+        if (SelectedConnection is not { } node)
+        {
+            return;
+        }
+        int from = Connections.IndexOf(node);
+        int to = from + by;
+        if (from < 0 || to < 0 || to >= Connections.Count)
+        {
+            return;
+        }
+
+        Connections.Move(from, to);
+        SelectedNode = node; // the tree may let go of a moved row
+        _manager.SaveOrder(Connections.OfType<ConnectionNodeViewModel>().Select(c => c.Profile.Id).ToList());
+        MoveConnectionUpCommand.NotifyCanExecuteChanged();
+        MoveConnectionDownCommand.NotifyCanExecuteChanged();
+    }
+
     [RelayCommand(CanExecute = nameof(HasSelectedConnection))]
     private Task DisconnectAsync() => SelectedConnection?.DisconnectAsync() ?? Task.CompletedTask;
 
@@ -380,6 +414,7 @@ public partial class MainViewModel : ViewModelBase
         }
 
         var dialog = new BackupDialogViewModel(_manager, profile) { Confirm = Confirm };
+        _ = dialog.LoadSchemasAsync(); // fills the list while the dialog opens
         if (await ShowBackupDialog(dialog) is { } message)
         {
             StatusText = message;

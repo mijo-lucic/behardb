@@ -48,6 +48,9 @@ public sealed class PostgreSqlProvider : IDatabaseProvider, IBackupProvider, IDa
         ConnectionProfile profile, BackupRequest request, IProgress<string>? progress = null, CancellationToken ct = default) =>
         PostgreSqlBackup.BackupAsync(profile, request, progress, ct);
 
+    public Task<IReadOnlyList<BackupSchema>> ListSchemasAsync(ConnectionProfile profile, CancellationToken ct = default) =>
+        PostgreSqlBackup.ListSchemasAsync(profile, ct);
+
     public Task<RestoreResult> RestoreAsync(
         ConnectionProfile profile, RestoreRequest request, IProgress<string>? progress = null, CancellationToken ct = default) =>
         PostgreSqlBackup.RestoreAsync(profile, request, progress, ct);

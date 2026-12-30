@@ -740,6 +740,65 @@ public class PostgreSqlBackupIntegrationTests(PostgreSqlFixture fixture)
         }
     }
 
+    [Fact]
+    public async Task A_user_backs_up_the_schemas_they_may_use_when_another_is_closed_to_them()
+    {
+        // A schema the user may not use makes a backup of the whole database fail with "permission denied".
+        var provider = fixture.Provider;
+        var info = await provider.TestConnectionAsync(fixture.Profile);
+        var tools = PostgreSqlBackup.FindTools(null);
+        if (tools.Count == 0 || tools[0].Major < Version.Parse(info.Version).Major)
+        {
+            return;
+        }
+
+        const string database = "closed_schema";
+        await using (var session = await fixture.OpenSessionAsync())
+        {
+            await session.Queries.RunAsync($"drop database if exists {database} with (force)");
+            await session.Queries.RunAsync("drop role if exists limited_reader");
+            await session.Queries.RunAsync("create role limited_reader login password 'reader-pw'");
+            await session.Queries.RunAsync($"create database {database}");
+        }
+        await using (var session = await provider.OpenSessionAsync(fixture.Profile with { Database = database }))
+        {
+            await session.Queries.RunAsync("""
+                create schema "Sales*"; create table "Sales*".orders (id int); insert into "Sales*".orders values (7);
+                create schema closed; create table closed.secrets (id int);
+                create table public.items (id int);
+                grant usage on schema "Sales*" to limited_reader;
+                grant select on all tables in schema "Sales*", public to limited_reader;
+                """);
+        }
+
+        var reader = fixture.Profile with { Database = database, Username = "limited_reader", Password = "reader-pw" };
+        var schemas = await provider.ListSchemasAsync(reader);
+        Assert.Equal([new("Sales*", true), new("closed", false), new("public", true)], schemas);
+
+        string file = Path.Combine(Path.GetTempPath(), $"behardb-{Guid.NewGuid():N}.sql");
+        try
+        {
+            var whole = await Assert.ThrowsAsync<BackupException>(() =>
+                provider.BackupAsync(reader, new BackupRequest(file, BackupFormat.PlainSql) { SkipOwnership = true }));
+            Assert.Contains("permission denied", whole.Message);
+
+            var request = new BackupRequest(file, BackupFormat.PlainSql)
+            {
+                SkipOwnership = true,
+                Schemas = schemas.Where(s => s.CanRead).Select(s => s.Name).ToList(),
+            };
+            await provider.BackupAsync(reader, request);
+            string script = File.ReadAllText(file);
+            Assert.Contains("\"Sales*\".orders", script);
+            Assert.Contains("public.items", script);
+            Assert.DoesNotContain("secrets", script);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
     private sealed class SyncProgress(List<string> lines) : IProgress<string>
     {
         public void Report(string value)

@@ -20,6 +20,13 @@ public interface IBackupProvider
     /// <exception cref="BackupException">The tools are missing or unsuitable, or the backup failed.</exception>
     Task BackupAsync(ConnectionProfile profile, BackupRequest request, IProgress<string>? progress = null, CancellationToken ct = default);
 
+    /// <summary>
+    /// The schemas of the profile's database that a backup can hold, in name order, without the
+    /// engine's own. Empty when the engine has no schemas to choose from.
+    /// </summary>
+    Task<IReadOnlyList<BackupSchema>> ListSchemasAsync(ConnectionProfile profile, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<BackupSchema>>([]);
+
     /// <summary>Restores a backup file into a database on the profile's server.</summary>
     /// <returns>How many statements failed; the rest is restored.</returns>
     /// <exception cref="BackupException">The tools are missing or unsuitable, or the restore could not run.</exception>
@@ -43,7 +50,14 @@ public sealed record BackupRequest(string FilePath, BackupFormat Format)
 
     /// <summary>Folder of the client tools, or null to find them.</summary>
     public string? ToolsDirectory { get; init; }
+
+    /// <summary>The schemas to back up, or null for the whole database.</summary>
+    public IReadOnlyList<string>? Schemas { get; init; }
 }
+
+/// <param name="Name">The schema's name.</param>
+/// <param name="CanRead">Whether the user may use the schema. A backup that holds one they may not use fails.</param>
+public sealed record BackupSchema(string Name, bool CanRead);
 
 /// <param name="FilePath">The backup to restore; its format is read from the file.</param>
 /// <param name="Database">The database to restore into, on the profile's server. It is created when it does not exist.</param>
