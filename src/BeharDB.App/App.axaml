@@ -60,6 +60,7 @@
             <Setter Property="Background" Value="{DynamicResource BeharAccentSubtleBrush}" />
         </Style>
         <StyleInclude Source="/Themes/Actions.axaml" />
+        <StyleInclude Source="/Themes/ResultGrid.axaml" />
         <StyleInclude Source="/Themes/TableCell.axaml" />
     </Application.Styles>
 </Application>

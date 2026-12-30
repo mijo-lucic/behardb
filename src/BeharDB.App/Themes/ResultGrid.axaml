@@ -1,0 +1,68 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- The grid of rows, for tables and query results. It takes its colours from the scheme; the theme of the
+         DataGrid package fills a selected row with the accent and sets its own font size and row height. -->
+
+    <Style Selector="DataGrid.result">
+        <Setter Property="Background" Value="{DynamicResource BeharSurfaceRaisedBrush}" />
+        <Setter Property="GridLinesVisibility" Value="Horizontal" />
+        <Setter Property="HorizontalGridLinesBrush" Value="{DynamicResource BeharBorderBrush}" />
+        <Setter Property="RowHeight" Value="24" />
+        <Setter Property="ColumnHeaderHeight" Value="28" />
+    </Style>
+
+    <!-- Header: a quiet label in the interface font, so that it cannot be taken for a row. -->
+    <Style Selector="DataGrid.result DataGridColumnHeader">
+        <Setter Property="Background" Value="{DynamicResource BeharSurfacePanelBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource BeharTextMutedBrush}" />
+        <Setter Property="SeparatorBrush" Value="{DynamicResource BeharBorderBrush}" />
+        <Setter Property="FontFamily" Value="{x:Static FontFamily.Default}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="MinHeight" Value="28" />
+        <Setter Property="Padding" Value="12,0" />
+    </Style>
+    <Style Selector="DataGrid.result DataGridColumnHeader:pointerover">
+        <Setter Property="Foreground" Value="{DynamicResource BeharTextBrush}" />
+    </Style>
+    <Style Selector="DataGrid.result /template/ Rectangle#PART_ColumnHeadersAndRowsSeparator">
+        <Setter Property="Fill" Value="{DynamicResource BeharBorderBrush}" />
+    </Style>
+
+    <!-- Cells. Mono and not Code: the ligatures of Cascadia Code would draw "->" or "!=" in the data as one sign. -->
+    <Style Selector="DataGrid.result DataGridCell">
+        <Setter Property="FontFamily" Value="Cascadia Mono,Consolas,monospace" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="MinHeight" Value="24" />
+        <Setter Property="Foreground" Value="{DynamicResource BeharTextBrush}" />
+    </Style>
+    <Style Selector="DataGrid.result DataGridCell.number TextBlock">
+        <Setter Property="HorizontalAlignment" Value="Right" />
+    </Style>
+    <!-- The editor fits the row, so that opening it does not move the rows below. -->
+    <Style Selector="DataGrid.result DataGridCell TextBox">
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Padding" Value="11,0" />
+    </Style>
+    <Style Selector="DataGrid.result DataGridCell.number TextBox">
+        <Setter Property="TextAlignment" Value="Right" />
+    </Style>
+
+    <!-- Rows: the pointer gives a neutral ground, selection the pale accent. The text keeps its colour on both. -->
+    <Style Selector="DataGrid.result DataGridRow:pointerover /template/ Rectangle#BackgroundRectangle">
+        <Setter Property="Fill" Value="{DynamicResource BeharSurfacePanelBrush}" />
+    </Style>
+    <Style Selector="DataGrid.result DataGridRow:selected /template/ Rectangle#BackgroundRectangle">
+        <Setter Property="Fill" Value="{DynamicResource BeharAccentSubtleBrush}" />
+        <Setter Property="Opacity" Value="1" />
+    </Style>
+
+    <!-- The current cell: one thin ring in the accent. -->
+    <Style Selector="DataGrid.result DataGridCell /template/ Grid#FocusVisual > Rectangle">
+        <Setter Property="Stroke" Value="{DynamicResource BeharAccentBrush}" />
+        <Setter Property="StrokeThickness" Value="1.5" />
+        <Setter Property="RadiusX" Value="3" />
+        <Setter Property="RadiusY" Value="3" />
+        <Setter Property="Margin" Value="0" />
+    </Style>
+</Styles>

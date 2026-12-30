@@ -4,24 +4,21 @@
              x:Class="BeharDB.App.Views.ResultSetView"
              x:DataType="vm:ResultSetViewModel">
 
-    <DataGrid Name="Grid"
+    <!-- Drawn in Themes/ResultGrid.axaml. -->
+    <DataGrid Name="Grid" Classes="result"
               ItemsSource="{Binding Rows}"
               AutoGenerateColumns="False"
               IsReadOnly="True"
               CanUserResizeColumns="True"
               CanUserReorderColumns="True"
               CanUserSortColumns="False"
-              GridLinesVisibility="All"
               HeadersVisibility="Column"
               SelectionMode="Extended"
-              ClipboardCopyMode="IncludeHeader"
-              FontFamily="Cascadia Code,Consolas,monospace" FontSize="12">
-        <DataGrid.Styles>
-            <Style Selector="DataGridColumnHeader">
-                <Setter Property="Background" Value="{DynamicResource BeharSurfacePanelBrush}" />
-                <Setter Property="Foreground" Value="{DynamicResource BeharTextMutedBrush}" />
-            </Style>
-        </DataGrid.Styles>
+              ClipboardCopyMode="IncludeHeader">
+        <DataGrid.Resources>
+            <!-- The header draws its own sort arrow, so it needs no room for that of the package. -->
+            <x:Double x:Key="DataGridSortIconMinWidth">0</x:Double>
+        </DataGrid.Resources>
     </DataGrid>
 
 </UserControl>

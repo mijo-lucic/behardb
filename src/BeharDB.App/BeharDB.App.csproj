@@ -5,9 +5,23 @@
     <Nullable>enable</Nullable>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\behardb.ico</ApplicationIcon>
-    <!-- The release workflow sets the version from the tag, for example v1.1.0. -->
-    <Version>1.0.0</Version>
+    <!-- The release workflow gives the version of the tag, for example v1.1.0. Other builds look it up in git below. -->
+    <TakeVersionFromGit Condition="'$(Version)' == ''">true</TakeVersionFromGit>
+    <Version Condition="'$(Version)' == ''">0.0.0</Version>
   </PropertyGroup>
+
+  <!-- A build from the source has the version of the last release it contains. Without git or tags it stays 0.0.0. -->
+  <Target Name="SetVersionFromGit" BeforeTargets="GetAssemblyVersion" Condition="'$(TakeVersionFromGit)' == 'true'">
+    <Exec Command="git describe --tags --abbrev=0 --match &quot;v[0-9]*&quot;" WorkingDirectory="$(MSBuildProjectDirectory)"
+          ConsoleToMSBuild="true" StandardOutputImportance="low" StandardErrorImportance="low"
+          IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true">
+      <Output TaskParameter="ExitCode" PropertyName="GitDescribeExitCode" />
+      <Output TaskParameter="ConsoleOutput" PropertyName="GitDescribeOutput" />
+    </Exec>
+    <PropertyGroup Condition="'$(GitDescribeExitCode)' == '0' and $([System.Text.RegularExpressions.Regex]::IsMatch('$(GitDescribeOutput)', '^v\d+\.\d+\.\d+$'))">
+      <Version>$(GitDescribeOutput.Substring(1))</Version>
+    </PropertyGroup>
+  </Target>
 
   <ItemGroup>
     <Folder Include="Models\" />

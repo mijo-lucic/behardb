@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading.Tasks;
@@ -19,7 +20,9 @@ public partial class MainViewModel : ViewModelBase
     {
         _manager = manager;
         Appearance = appearance ?? new AppearanceViewModel(new InMemoryAppSettingsStore(), (_, _) => { });
-        Update = new UpdateViewModel(updater ?? new NoAppUpdater())
+        updater ??= new NoAppUpdater();
+        WhatsNew = ReleaseNotes.For(updater.CurrentVersion);
+        Update = new UpdateViewModel(updater)
         {
             Status = text => StatusText = text,
             ConfirmRestart = ConfirmExitAsync,
@@ -35,6 +38,9 @@ public partial class MainViewModel : ViewModelBase
 
     /// <summary>New versions of BeharDB: the banner and the check in the status bar.</summary>
     public UpdateViewModel Update { get; }
+
+    /// <summary>The news on the home page, the newest version first.</summary>
+    public IReadOnlyList<ReleaseNote> WhatsNew { get; }
 
     /// <summary>The theme menu.</summary>
     public AppearanceViewModel Appearance { get; }
@@ -90,6 +96,20 @@ public partial class MainViewModel : ViewModelBase
 
     private static bool Contains(TreeNodeViewModel root, TreeNodeViewModel node) =>
         ReferenceEquals(root, node) || root.Children.Any(child => Contains(child, node));
+
+    /// <summary>Shows the home page. It is there anyway without tabs; beside other tabs it gets one of its own.</summary>
+    [RelayCommand]
+    private void OpenHome()
+    {
+        if (Tabs.OfType<HomeTabViewModel>().FirstOrDefault() is { } home)
+        {
+            SelectedTab = home;
+        }
+        else if (!HasNoTabs)
+        {
+            AddTab(new HomeTabViewModel(this, _manager));
+        }
+    }
 
     /// <summary>Opens an editor tab on the connection of the selected tree node.</summary>
     [RelayCommand(CanExecute = nameof(CanOpenQuery))]

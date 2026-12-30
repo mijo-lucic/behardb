@@ -2,6 +2,7 @@ using System;
 using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
+using System.Numerics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
@@ -11,16 +12,13 @@ using Avalonia.Layout;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using BeharDB.App.ViewModels;
+using BeharDB.Providers.Abstractions;
 
 namespace BeharDB.App.Views;
 
 public partial class ResultSetView : UserControl
 {
     private const int MaxColumnWidth = 400;
-
-    // The arrow is in the template and not in the header text, which is copied to the clipboard with the cells.
-    private static readonly IDataTemplate AscendingHeader = HeaderWithArrow("▲");
-    private static readonly IDataTemplate DescendingHeader = HeaderWithArrow("▼");
 
     private ResultSetViewModel? _result;
     private CellEditor? _editor;
@@ -82,6 +80,10 @@ public partial class ResultSetView : UserControl
             gridColumn.Header = column.Name;
             gridColumn.MaxWidth = MaxColumnWidth;
             gridColumn.CanUserSort = result.SortCommand is not null;
+            if (IsNumber(column))
+            {
+                gridColumn.CellStyleClasses.Add("number");
+            }
             Grid.Columns.Add(gridColumn);
         }
         ShowSortArrow();
@@ -220,24 +222,32 @@ public partial class ResultSetView : UserControl
 
     private void ShowSortArrow()
     {
-        foreach (var column in Grid.Columns)
+        for (int i = 0; i < Grid.Columns.Count; i++)
         {
-            column.HeaderTemplate = _result?.Sort is { } sort && sort.Name == (string?)column.Header
-                ? (sort.Descending ? DescendingHeader : AscendingHeader)
+            string? arrow = _result?.Sort is { } sort && sort.Name == (string?)Grid.Columns[i].Header
+                ? (sort.Descending ? "▼" : "▲")
                 : null;
+            Grid.Columns[i].HeaderTemplate = HeaderTemplate(arrow, isNumber: _result is not null && IsNumber(_result.Columns[i]));
         }
     }
 
-    private static FuncDataTemplate<string> HeaderWithArrow(string arrow) => new((name, _) => new StackPanel
+    // The arrow is in the template and not in the header text, which is copied to the clipboard with the cells.
+    private static FuncDataTemplate<string> HeaderTemplate(string? arrow, bool isNumber) => new((name, _) => new StackPanel
     {
         Orientation = Orientation.Horizontal,
+        HorizontalAlignment = isNumber ? HorizontalAlignment.Right : HorizontalAlignment.Left,
         Spacing = 6,
         Children =
         {
             new TextBlock { Text = name },
-            new TextBlock { Text = arrow, FontSize = 9, VerticalAlignment = VerticalAlignment.Center },
+            new TextBlock { Text = arrow, FontSize = 9, VerticalAlignment = VerticalAlignment.Center, IsVisible = arrow is not null },
         },
     });
+
+    /// <summary>Numbers are set to the right, so that their digits line up.</summary>
+    private static bool IsNumber(ColumnInfo column) =>
+        column.ClrType == typeof(BigInteger)
+        || Type.GetTypeCode(column.ClrType) is >= TypeCode.SByte and <= TypeCode.Decimal;
 
     private sealed class CellConverter : IValueConverter
     {

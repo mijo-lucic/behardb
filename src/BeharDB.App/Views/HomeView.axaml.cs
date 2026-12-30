@@ -1,0 +1,26 @@
+using Avalonia.Controls;
+using Avalonia.Media;
+
+namespace BeharDB.App.Views;
+
+/// <summary>One step of the quick guide on the home page.</summary>
+public sealed class GuideStep
+{
+    public Geometry? Icon { get; set; }
+
+    public string Title { get; set; } = "";
+
+    /// <summary>The shortcut, or empty. Keep in step with <see cref="HelpDialog.Shortcuts"/>.</summary>
+    public string Keys { get; set; } = "";
+
+    public string Details { get; set; } = "";
+}
+
+/// <summary>The home page: a quick guide and what is new. Shown while no tab is open, and in the Home tab.</summary>
+public partial class HomeView : UserControl
+{
+    public HomeView()
+    {
+        InitializeComponent();
+    }
+}

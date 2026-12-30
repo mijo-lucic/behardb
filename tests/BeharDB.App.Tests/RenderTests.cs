@@ -161,6 +161,14 @@ public class RenderTests(AvaloniaTestSession avalonia)
             help.Show();
             Save(help, $"help-{theme}.png");
             help.Close();
+
+            // 7. About dialog.
+            var about = new AboutDialog();
+            about.Show();
+            Save(about, $"about-{theme}.png");
+            // The same version as in the status bar.
+            Assert.Equal($"Version {new BeharDB.App.Services.NoAppUpdater().CurrentVersion}", about.FindControl<TextBlock>("VersionLabel")!.Text);
+            about.Close();
             return true; // makes Dispatch wait for the async body, so its failures are reported
         }, CancellationToken.None);
     }
