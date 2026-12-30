@@ -239,7 +239,8 @@ public sealed partial class BackupDialogViewModel : ToolDialogViewModel
 
     /// <summary>
     /// "dump-{database}-{connection}-{yyyyMMddHHmm}", without characters a file name cannot hold. The name of
-    /// the connection tells backups of one database on several servers apart: "MicroMap STG" adds "STG", since
+    /// the connection tells backups of one database on several servers apart: "Shop Staging" on the database
+    /// "shop" adds "Staging", since
     /// its words that the database's name already holds are left out.
     /// </summary>
     public static string DefaultFileName(ConnectionProfile profile, DateTime now)

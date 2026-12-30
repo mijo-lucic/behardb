@@ -21,10 +21,10 @@ public static class ReleaseNotes
     /// <summary>The newest first.</summary>
     public static IReadOnlyList<ReleaseNote> All { get; } =
     [
-        new(null,
+        new("1.4.0",
         [
             "Choose the schemas to back up. Schemas you have no access to start unchecked, so the backup does not fail on them.",
-            "The name of a backup file holds the connection, as in dump-micromap-STG-….",
+            "A backup file is also named after its connection, so backups of one database from different servers are easy to tell apart.",
             "Put the connections in your own order: right-click one and choose Move up or Move down, or press Alt+Up or Alt+Down.",
             "Right-click in the tree to connect, disconnect, edit or delete a connection, open a query, view data or refresh.",
             "Make a connection read-only in its settings. Its queries can then read, but not change anything.",
