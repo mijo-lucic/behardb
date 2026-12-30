@@ -108,6 +108,34 @@ public class ViewModelTests
         Assert.Equal("Loading…", Assert.Single(connection.Children).Title);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Connect_and_disconnect_are_offered_by_the_state_of_the_connection(bool showAll)
+    {
+        _manager.Save(new ConnectionProfile { Name = "dev", ProviderId = "fake", Host = "h", ShowAllDatabases = showAll });
+        var main = new MainViewModel(_manager);
+        main.SelectedNode = main.Connections[0];
+        var changed = new List<string?>();
+        main.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        Assert.Equal((true, false), (main.CanConnect, main.CanDisconnect));
+
+        // A failed attempt leaves the node expanded, and Connect tries again.
+        _provider.FailWith = new InvalidOperationException("server is down");
+        await main.ConnectCommand.ExecuteAsync(null);
+        Assert.Equal((true, false), (main.CanConnect, main.CanDisconnect));
+
+        _provider.FailWith = null;
+        await main.ConnectCommand.ExecuteAsync(null);
+        Assert.Equal((false, true), (main.CanConnect, main.CanDisconnect));
+        Assert.Contains(nameof(main.CanDisconnect), changed);
+
+        changed.Clear();
+        await main.DisconnectCommand.ExecuteAsync(null);
+        Assert.Equal((true, false), (main.CanConnect, main.CanDisconnect));
+        Assert.Contains(nameof(main.CanConnect), changed);
+    }
+
     [Fact]
     public async Task Refresh_reloads_the_selected_node()
     {

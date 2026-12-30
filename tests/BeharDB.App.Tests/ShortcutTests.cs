@@ -783,6 +783,77 @@ public class ShortcutTests
         Assert.False(connection.IsConnected);
     });
 
+    /// <summary>Right-clicks a tree row and returns the items the menu shows.</summary>
+    private Dictionary<string, MenuItem> RightClick(string title)
+    {
+        var point = TitleOf(Row(title));
+        _window.MouseDown(point, MouseButton.Right);
+        _window.MouseUp(point, MouseButton.Right);
+        Dispatcher.UIThread.RunJobs();
+        var menu = _window.GetVisualDescendants().OfType<TreeView>().Single().ContextMenu!;
+        Assert.True(menu.IsOpen);
+        return menu.Items.OfType<MenuItem>().Where(i => i.IsVisible).ToDictionary(i => (string)i.Header!);
+    }
+
+    private static void ClickItem(MenuItem item)
+    {
+        Assert.True(item.IsEffectivelyEnabled);
+        var root = TopLevel.GetTopLevel(item)!;
+        var point = item.TranslatePoint(new Point(item.Bounds.Width / 2, item.Bounds.Height / 2), root)!.Value;
+        root.MouseDown(point, MouseButton.Left);
+        root.MouseUp(point, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    [Fact]
+    public Task Tree_menu_connects_edits_and_disconnects_the_connection_under_the_pointer() => InWindow(async () =>
+    {
+        var connection = (ConnectionNodeViewModel)_main.Connections[0];
+        _main.SelectedNode = null;
+        Dispatcher.UIThread.RunJobs();
+
+        var items = RightClick("dev");
+        Assert.Same(connection, _main.SelectedNode);
+        Assert.Equal(
+            ["Connect", "Edit connection…", "Delete connection…", "New query", "Open SQL file…", "Refresh", "Backup…", "Restore…", "New connection…"],
+            items.Keys);
+        ClickItem(items["Connect"]);
+        await (_main.ConnectCommand.ExecutionTask ?? Task.CompletedTask);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(connection.IsConnected);
+
+        items = RightClick("dev");
+        Assert.DoesNotContain("Connect", items.Keys);
+        ConnectionDialogViewModel? edited = null;
+        _main.ShowConnectionDialog = dialog =>
+        {
+            edited = dialog;
+            return Task.FromResult<ConnectionProfile?>(null);
+        };
+        ClickItem(items["Edit connection…"]);
+        Assert.Equal("dev", edited?.Name);
+        Assert.True(connection.IsConnected);
+
+        ClickItem(RightClick("dev")["Disconnect"]);
+        await (_main.DisconnectCommand.ExecutionTask ?? Task.CompletedTask);
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(connection.IsConnected);
+        Assert.Contains("Connect", RightClick("dev").Keys);
+    });
+
+    [Fact]
+    public Task Tree_menu_of_a_table_views_its_data_and_leaves_the_connection_alone() => InWindow(async () =>
+    {
+        await ShowOrdersTable();
+
+        var items = RightClick("orders");
+        Assert.Equal(["View data", "New query", "Open SQL file…", "Refresh", "Backup…", "Restore…", "New connection…"], items.Keys);
+
+        ClickItem(items["View data"]);
+        await LoadingDone();
+        Assert.Equal("orders", TableTab.Table.Name);
+    });
+
     [Fact]
     public Task Delete_key_asks_to_delete_the_connection_only_from_the_tree() => InWindow(() =>
     {

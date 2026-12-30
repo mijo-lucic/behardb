@@ -23,7 +23,11 @@ public static class ReleaseNotes
     [
         new(null,
         [
+            "Right-click in the tree to connect, disconnect, edit or delete a connection, open a query, view data or refresh.",
             "Mark a connection as Local, Dev, Testing, Staging or Production. A coloured badge shows it in the tree and on every tab.",
+        ]),
+        new("1.3.0",
+        [
             "Open a .sql file with Ctrl+O and save it with Ctrl+S. BeharDB asks before you close a file with unsaved changes.",
             "Selected text in the SQL editor is easy to read in every colour scheme.",
             "Tables are easier to read: compact rows, a calmer selection and numbers aligned to the right.",
