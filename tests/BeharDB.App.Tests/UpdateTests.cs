@@ -86,7 +86,7 @@ public class UpdateTests
         await update.CheckCommand.ExecuteAsync(null);
 
         Assert.Equal(0, _updater.Checks);
-        Assert.Contains("Setup.exe", Assert.Single(_status));
+        Assert.Contains("installed from a release", Assert.Single(_status));
     }
 
     [Fact]

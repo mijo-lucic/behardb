@@ -18,7 +18,7 @@ using BeharDB.Storage;
 
 namespace BeharDB.App.Tests;
 
-/// <summary>Light, dark or as Windows is set, and a colour scheme that works in both.</summary>
+/// <summary>Light, dark or as the system is set, and a colour scheme that works in both.</summary>
 [Collection(AvaloniaTestCollection.Name)]
 public class ThemeTests(AvaloniaTestSession avalonia)
 {
@@ -81,9 +81,9 @@ public class ThemeTests(AvaloniaTestSession avalonia)
         var applied = new List<(string Mode, string Scheme)>();
         var appearance = new AppearanceViewModel(store, (mode, scheme) => applied.Add((mode, scheme.Id)));
 
-        Assert.Equal(["Follow Windows", "Light", "Dark", "-", "Behar", "Ocean", "Rose", "Forest", "Slate"],
+        Assert.Equal(["Follow system", "Light", "Dark", "-", "Behar", "Ocean", "Rose", "Forest", "Slate"],
             appearance.Items.Select(i => i.Header));
-        Assert.Equal(["Follow Windows", "Behar"], appearance.Items.Where(i => i.IsChecked).Select(i => i.Header));
+        Assert.Equal(["Follow system", "Behar"], appearance.Items.Where(i => i.IsChecked).Select(i => i.Header));
 
         appearance.Items.Single(i => i.Header == "Dark").SelectCommand.Execute(null);
         appearance.Items.Single(i => i.Header == "Rose").SelectCommand.Execute(null);
@@ -130,7 +130,7 @@ public class ThemeTests(AvaloniaTestSession avalonia)
             Click(button);
             items = presenter.GetRealizedContainers().OfType<MenuItem>().ToList();
             // A colour and a theme mode are checked side by side.
-            Assert.Equal(["Follow Windows", "Ocean"], items.Where(i => i.IsChecked).Select(i => (string)i.Header!));
+            Assert.Equal(["Follow system", "Ocean"], items.Where(i => i.IsChecked).Select(i => (string)i.Header!));
             flyout.Hide();
 
             Click(button);

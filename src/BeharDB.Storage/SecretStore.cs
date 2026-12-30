@@ -14,6 +14,30 @@ public interface ISecretStore
     void Remove(string key);
 }
 
+public static class SecretStores
+{
+    /// <summary>
+    /// Where this system keeps passwords: DPAPI on Windows, the keychain on macOS,
+    /// and on Linux the desktop's keyring, or a file only the user can read when there is none.
+    /// </summary>
+    public static ISecretStore ForThisSystem(string directory)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return new DpapiSecretStore(directory);
+        }
+        if (OperatingSystem.IsMacOS())
+        {
+            return new KeychainSecretStore();
+        }
+        if (OperatingSystem.IsLinux() && LibSecretSecretStore.IsAvailable())
+        {
+            return new LibSecretSecretStore();
+        }
+        return new UserOnlyFileSecretStore(directory);
+    }
+}
+
 /// <summary>
 /// Keeps secrets in secrets.json, each encrypted with Windows DPAPI for the current user.
 /// The file is useless on another machine or under another Windows account.

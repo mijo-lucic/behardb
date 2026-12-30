@@ -12,10 +12,10 @@
 
     <!-- Main toolbar shortcuts are the HotKey of each button. These have no button in this view, or are a second key. -->
     <Window.KeyBindings>
-        <KeyBinding Gesture="Ctrl+N" Command="{Binding NewQueryCommand}" />
+        <KeyBinding Gesture="{views:Shortcut Ctrl+N}" Command="{Binding NewQueryCommand}" />
         <KeyBinding Gesture="F5" Command="{Binding SelectedTab.PrimaryCommand}" />
-        <KeyBinding Gesture="Ctrl+Enter" Command="{Binding SelectedTab.PrimaryCommand}" />
-        <KeyBinding Gesture="Ctrl+W" Command="{Binding SelectedTab.CloseCommand}" />
+        <KeyBinding Gesture="{views:Shortcut Ctrl+Enter}" Command="{Binding SelectedTab.PrimaryCommand}" />
+        <KeyBinding Gesture="{views:Shortcut Ctrl+W}" Command="{Binding SelectedTab.CloseCommand}" />
     </Window.KeyBindings>
 
     <DockPanel>
@@ -30,7 +30,7 @@
                         </ToolTip.Tip>
                         <Image Source="{DynamicResource BeharMarkImage}" Width="22" Height="22" />
                     </Button>
-                    <Button Classes="action icon" Command="{Binding NewConnectionCommand}" HotKey="Ctrl+Shift+N" AutomationProperties.Name="New connection">
+                    <Button Classes="action icon" Command="{Binding NewConnectionCommand}" HotKey="{views:Shortcut Ctrl+Shift+N}" AutomationProperties.Name="New connection">
                         <ToolTip.Tip>
                             <views:ActionTip Title="New connection" Keys="Ctrl+Shift+N"
                                              Details="Saves the address and login of a database." />
@@ -51,14 +51,14 @@
                         </ToolTip.Tip>
                         <Path Classes="icon" Data="{StaticResource IconDelete}" />
                     </Button>
-                    <Button Classes="action icon" Command="{Binding DisconnectCommand}" HotKey="Ctrl+Shift+D" AutomationProperties.Name="Disconnect">
+                    <Button Classes="action icon" Command="{Binding DisconnectCommand}" HotKey="{views:Shortcut Ctrl+Shift+D}" AutomationProperties.Name="Disconnect">
                         <ToolTip.Tip>
                             <views:ActionTip Title="Disconnect" Keys="Ctrl+Shift+D"
                                              Details="Closes the tree&apos;s session of the selected connection. Open tabs keep their own." />
                         </ToolTip.Tip>
                         <Path Classes="icon" Data="{StaticResource IconDisconnect}" />
                     </Button>
-                    <Button Classes="action icon" Command="{Binding RefreshCommand}" HotKey="Ctrl+R" AutomationProperties.Name="Refresh">
+                    <Button Classes="action icon" Command="{Binding RefreshCommand}" HotKey="{views:Shortcut Ctrl+R}" AutomationProperties.Name="Refresh">
                         <ToolTip.Tip>
                             <views:ActionTip Title="Refresh" Keys="Ctrl+R, or F5 in the tree"
                                              Details="Reads the objects under the selected tree node again." />
@@ -66,7 +66,7 @@
                         <Path Classes="icon" Data="{StaticResource IconRefresh}" />
                     </Button>
                     <Border Classes="separator" />
-                    <Button Classes="action" Command="{Binding NewQueryCommand}" HotKey="Ctrl+T">
+                    <Button Classes="action" Command="{Binding NewQueryCommand}" HotKey="{views:Shortcut Ctrl+T}">
                         <ToolTip.Tip>
                             <views:ActionTip Title="New query" Keys="Ctrl+T or Ctrl+N"
                                              Details="Opens a SQL editor on the selected connection." />
@@ -91,7 +91,7 @@
                     <Button Classes="action icon" AutomationProperties.Name="Theme">
                         <ToolTip.Tip>
                             <views:ActionTip Title="Theme"
-                                             Details="Light, dark or as Windows is set, and the colour of the app." />
+                                             Details="Light, dark or as the system is set, and the colour of the app." />
                         </ToolTip.Tip>
                         <Button.Flyout>
                             <!-- The modes, a separator ("-" is drawn as one), then the colour schemes. -->
@@ -163,7 +163,7 @@
         </Border>
 
         <Grid ColumnDefinitions="320,1,*">
-            <TreeView Grid.Column="0"
+            <TreeView Name="Tree" Grid.Column="0"
                       Background="{DynamicResource BeharSurfacePanelBrush}"
                       ItemsSource="{Binding Connections}"
                       SelectedItem="{Binding SelectedNode}"

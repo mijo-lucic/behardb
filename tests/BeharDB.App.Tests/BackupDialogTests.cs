@@ -50,7 +50,7 @@ public sealed class BackupDialogTests : IDisposable
     [InlineData("", "x.sql", "Choose a folder")]
     [InlineData(@"C:\no\such\folder\behardb", "x.sql", "does not exist")]
     [InlineData(null, "", "Give the backup file a name")]
-    [InlineData(null, "a:b.sql", "characters")]
+    [InlineData(null, "a/b.sql", "characters")] // the one character no system allows in a name
     public void Unusable_folder_or_name_is_reported(string? folder, string name, string message)
     {
         var dialog = new BackupDialogViewModel(_manager, _profile) { Folder = folder ?? _folder, FileName = name };

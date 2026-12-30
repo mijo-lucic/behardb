@@ -801,4 +801,59 @@ public class ShortcutTests
         Assert.Equal(1, asked);
         return Task.CompletedTask;
     });
+
+    [Fact]
+    public async Task On_a_mac_the_shortcuts_use_cmd_and_ctrl_space_stays()
+    {
+        const RawInputModifiers Cmd = RawInputModifiers.Meta;
+        Shortcuts.UseMacKeys = true;
+        try
+        {
+            await InWindow(async () =>
+            {
+                Press(PhysicalKey.T, Ctrl);
+                Assert.Empty(_main.Tabs);
+
+                Press(PhysicalKey.T, Cmd);
+                Editor.Text = "select 1";
+                Press(PhysicalKey.Enter, Cmd);
+                await (QueryTab.RunCommand.ExecutionTask ?? Task.CompletedTask);
+                Assert.Equal(["select 1"], _provider.Executed);
+                Assert.Equal("select 1", Editor.Text);
+
+                Press(PhysicalKey.W, Cmd);
+                Assert.Empty(_main.Tabs);
+
+                // A Mac keyboard has no Insert, and its delete key is Backspace.
+                int asked = 0;
+                _main.Confirm = _ =>
+                {
+                    asked++;
+                    return Task.FromResult(false);
+                };
+                FocusTree();
+                Press(PhysicalKey.Backspace, Cmd);
+                Assert.Equal(1, asked);
+            });
+
+            Assert.True(Shortcuts.IsDelete(Key.Back, KeyModifiers.Meta));
+            Assert.True(Shortcuts.IsDelete(Key.Delete, KeyModifiers.None)); // fn+Delete, or a PC keyboard
+            Assert.False(Shortcuts.IsDelete(Key.Back, KeyModifiers.None));
+            Assert.True(Shortcuts.IsInsert(Key.I, KeyModifiers.Meta));
+            Assert.Equal("Cmd+I, in the rows", Shortcuts.ForDisplay("Insert, in the rows"));
+            Assert.Contains(HelpDialog.Shortcuts, s => s is { Action: "Delete connection", Keys: "Cmd+Delete (in the tree)" });
+
+            Assert.Equal(KeyModifiers.Control, Shortcuts.Gesture("Ctrl+Space").KeyModifiers);
+            Assert.Equal("Cmd+T, then F5 to run", Shortcuts.ForDisplay("Ctrl+T, then F5 to run"));
+            Assert.Equal("Ctrl+Space in a query", Shortcuts.ForDisplay("Ctrl+Space in a query"));
+            Assert.Contains(HelpDialog.Shortcuts, s => s is { Action: "Close tab", Keys: "Cmd+W" });
+        }
+        finally
+        {
+            Shortcuts.UseMacKeys = false;
+        }
+        Assert.Contains(HelpDialog.Shortcuts, s => s is { Action: "Close tab", Keys: "Ctrl+W" });
+        Assert.False(Shortcuts.IsInsert(Key.I, KeyModifiers.Meta));
+        Assert.Equal("Insert, in the rows", Shortcuts.ForDisplay("Insert, in the rows"));
+    }
 }

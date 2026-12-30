@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:BeharDB.App.ViewModels"
+        xmlns:views="using:BeharDB.App.Views"
         x:Class="BeharDB.App.Views.BackupDialog"
         x:DataType="vm:BackupDialogViewModel"
         Icon="/Assets/behardb.ico"
@@ -41,7 +42,7 @@
 
                     <TextBlock Grid.Row="5" Text="Client tools" VerticalAlignment="Center" />
                     <TextBox Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding ToolsDirectory}"
-                             PlaceholderText="Folder of pg_dump.exe, for example C:\Program Files\PostgreSQL\17\bin" />
+                             PlaceholderText="{x:Static views:PlatformText.PgDumpFolderHint}" />
                 </Grid>
 
                 <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" MinHeight="20" MaxHeight="120"

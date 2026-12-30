@@ -82,9 +82,9 @@ Start with one working path from `FROM sales.▏` to inserting a quoted relation
 
 Run from the repository root with Docker available for the second command.
 
-```powershell
-dotnet test .\BeharDB.slnx --filter 'Category!=Integration'
-dotnet test .\tests\BeharDB.Providers.PostgreSql.Tests\BeharDB.Providers.PostgreSql.Tests.csproj --filter 'Category=Integration'
+```shell
+dotnet test BeharDB.slnx --filter 'Category!=Integration'
+dotnet test tests/BeharDB.Providers.PostgreSql.Tests/BeharDB.Providers.PostgreSql.Tests.csproj --filter 'Category=Integration'
 ```
 
 Manually try a large catalog in both themes. Check popup position near the editor edges, keyboard-only use and uninterrupted typing with a slow connection. Target under 50 ms from explicit invocation to a visible list on a warm cache with 10,000 relations. Record cold and warm timings separately. Add Ctrl+Space and dismissal behavior to `HelpDialog.Shortcuts` in `HelpDialog.axaml.cs`, and document the connection requirement, examples and session limitations in `README.md`.

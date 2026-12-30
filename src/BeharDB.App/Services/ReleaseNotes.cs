@@ -24,6 +24,7 @@ public static class ReleaseNotes
         [
             "Tables are easier to read: compact rows, a calmer selection and numbers aligned to the right.",
             "This home page. Click the blossom in the toolbar to open it.",
+            "BeharDB runs on macOS and Linux too. Passwords are kept in the keychain of the Mac, or in the keyring of the Linux desktop.",
         ]),
         new("1.2.0",
         [

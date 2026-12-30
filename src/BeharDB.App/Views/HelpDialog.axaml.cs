@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 
@@ -8,8 +9,12 @@ public sealed record ShortcutInfo(string Action, string Keys);
 
 public partial class HelpDialog : Window
 {
+    /// <summary>The list as this system writes the keys: with Cmd on a Mac.</summary>
+    public static IReadOnlyList<ShortcutInfo> Shortcuts =>
+        All.Select(s => s with { Keys = Views.Shortcuts.ForDisplay(s.Keys) }).ToList();
+
     /// <summary>Keep in step with the HotKey and KeyBinding entries in the views.</summary>
-    public static IReadOnlyList<ShortcutInfo> Shortcuts { get; } =
+    private static readonly IReadOnlyList<ShortcutInfo> All =
     [
         new("New connection", "Ctrl+Shift+N"),
         new("Edit connection", "F4"),

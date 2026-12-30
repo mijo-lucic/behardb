@@ -74,7 +74,7 @@ internal sealed class SqlCompletionController : IDisposable
             Dismiss();
             return true;
         }
-        if (e.Key == Key.F5 || e.KeyModifiers.HasFlag(KeyModifiers.Control))
+        if (e.Key == Key.F5 || e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(Shortcuts.Command))
         {
             Dismiss();
             return false;

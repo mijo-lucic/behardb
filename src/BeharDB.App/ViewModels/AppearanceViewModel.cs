@@ -11,7 +11,7 @@ using CommunityToolkit.Mvvm.Input;
 namespace BeharDB.App.ViewModels;
 
 /// <summary>
-/// The theme menu: light, dark or the Windows setting, and a colour scheme that works in both.
+/// The theme menu: light, dark or the system setting, and a colour scheme that works in both.
 /// A choice applies at once and is kept for the next start.
 /// </summary>
 public sealed partial class AppearanceViewModel : ViewModelBase
@@ -28,7 +28,7 @@ public sealed partial class AppearanceViewModel : ViewModelBase
 
         Modes =
         [
-            new(this, "theme", ThemeModes.System, "Follow Windows", null),
+            new(this, "theme", ThemeModes.System, "Follow system", null),
             new(this, "theme", ThemeModes.Light, "Light", null),
             new(this, "theme", ThemeModes.Dark, "Dark", null),
         ];
