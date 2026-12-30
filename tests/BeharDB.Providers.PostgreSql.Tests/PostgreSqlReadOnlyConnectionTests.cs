@@ -104,8 +104,8 @@ public class PostgreSqlReadOnlyConnectionTests(PostgreSqlFixture fixture)
         Assert.DoesNotContain(events, e => e is QueryFailed);
         Assert.Equal([10L, "guarded"], events.OfType<RowBatch>().Select(b => b.Rows[0][0]));
 
-        await RunScriptAsync(session, "reset search_path");
-        Assert.IsType<QueryFailed>((await RunScriptAsync(session, "select count(*) from items"))[^1]);
+        var reset = await RunScriptAsync(session, "reset search_path; show search_path");
+        Assert.Equal("\"$user\", public", Assert.Single(reset.OfType<RowBatch>()).Rows[0][0]);
     }
 
     [Fact]
