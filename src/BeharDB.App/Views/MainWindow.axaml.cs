@@ -8,6 +8,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using BeharDB.App.ViewModels;
@@ -66,6 +67,8 @@ public partial class MainWindow : Window
             vm.Confirm = ConfirmAsync;
             vm.AskText = AskTextAsync;
             vm.FocusSelectedTab = FocusSelectedTab;
+            vm.PickSqlFile = PickSqlFileAsync;
+            vm.PickSaveSqlFile = PickSaveSqlFileAsync;
         }
     }
 
@@ -135,6 +138,31 @@ public partial class MainWindow : Window
         return new Size(
             Math.Max(1, Math.Floor(screen.WorkingArea.Width / screen.Scaling - Math.Max(16, frame.Width))),
             Math.Max(1, Math.Floor(screen.WorkingArea.Height / screen.Scaling - Math.Max(48, frame.Height))));
+    }
+
+    private static readonly FilePickerFileType SqlScripts = new("SQL scripts") { Patterns = ["*.sql"] };
+
+    private async Task<string?> PickSqlFileAsync()
+    {
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Open SQL file",
+            FileTypeFilter = [SqlScripts, FilePickerFileTypes.All],
+        });
+        return files.FirstOrDefault()?.TryGetLocalPath();
+    }
+
+    private async Task<string?> PickSaveSqlFileAsync(string name)
+    {
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Save SQL file",
+            SuggestedFileName = name,
+            DefaultExtension = "sql",
+            FileTypeChoices = [SqlScripts, FilePickerFileTypes.All],
+            ShowOverwritePrompt = true,
+        });
+        return file?.TryGetLocalPath();
     }
 
     private Task<bool> ConfirmAsync(string question)

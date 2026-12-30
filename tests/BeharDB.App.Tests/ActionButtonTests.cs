@@ -62,7 +62,7 @@ public class ActionButtonTests(AvaloniaTestSession avalonia)
         // Each tab is checked while it is on screen: a detached button has lost its styles.
         _main.NewQueryCommand.Execute(null);
         var titles = CheckIconButtons();
-        Assert.Superset(new HashSet<string> { "New connection", "Help", "Close tab", "Run", "Cancel" }, titles);
+        Assert.Superset(new HashSet<string> { "New connection", "Open SQL file", "Help", "Close tab", "Run", "Cancel", "Save" }, titles);
 
         _main.OpenTableDataCommand.Execute(null);
         titles = CheckIconButtons();

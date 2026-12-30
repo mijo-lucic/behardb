@@ -8,6 +8,7 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using AvaloniaEdit;
 using BeharDB.App.Services;
 using BeharDB.App.ViewModels;
 using BeharDB.App.Views;
@@ -199,6 +200,64 @@ public class ThemeTests(AvaloniaTestSession avalonia)
         }
         return true;
     }, CancellationToken.None);
+
+    [Fact]
+    public Task Selected_SQL_is_readable_in_every_scheme() => avalonia.Session.Dispatch(() =>
+    {
+        Directory.CreateDirectory(OutputDirectory);
+        var manager = new ConnectionManager(new ProviderRegistry([new FakeDatabaseProvider()]), new InMemoryProfileStore(), new InMemorySecretStore());
+        manager.Save(new ConnectionProfile { Name = "dev", ProviderId = "fake" });
+        var main = new MainViewModel(manager);
+        main.SelectedNode = main.Connections[0];
+        main.NewQueryCommand.Execute(null);
+        ((QueryTabViewModel)main.SelectedTab!).SqlText =
+            "-- the highest code\nselect max(code) as max_all, 'text', 12.5\nfrom shop.customer_groups\nwhere not is_deleted;\n\nselect 1; -- not selected";
+        var window = new MainWindow { DataContext = main, Width = 1000, Height = 640 };
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            var editor = window.GetVisualDescendants().OfType<TextEditor>().Single();
+            editor.Select(0, editor.Text.IndexOf("\n\n", StringComparison.Ordinal));
+
+            // The colours of keywords, functions, strings, numbers and comments in the editor's light and dark themes.
+            string[] light = ["#0000FF", "#795E26", "#A31515", "#098658", "#008000"];
+            string[] dark = ["#569CD6", "#DCDCAA", "#CE9178", "#B5CEA8", "#6A9955"];
+            foreach (var scheme in ColorSchemes.All)
+            {
+                foreach (var (mode, syntax) in new[] { (ThemeModes.Light, light), (ThemeModes.Dark, dark) })
+                {
+                    AppTheme.Apply(Application.Current!, mode, scheme); // while the editor is open
+                    Dispatcher.UIThread.RunJobs();
+                    var ground = Assert.IsAssignableFrom<ISolidColorBrush>(editor.TextArea.SelectionBrush).Color;
+                    Assert.Equal(ColorOf("BeharAccentSubtleBrush", ThemeModes.ToVariant(mode)), ground);
+                    Assert.Null(editor.TextArea.SelectionForeground);
+                    Assert.All(syntax, c => Assert.True(Contrast(Color.Parse(c), ground) >= 3, $"{c} on {ground} in {scheme.Name} {mode}"));
+                    window.CaptureRenderedFrame()!.Save(
+                        Path.Combine(OutputDirectory, $"selection-{scheme.Id}-{mode}.png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+                }
+            }
+        }
+        finally
+        {
+            window.Close();
+            Reset();
+        }
+        return true;
+    }, CancellationToken.None);
+
+    /// <summary>The WCAG contrast ratio, as in design/palette.mjs.</summary>
+    private static double Contrast(Color a, Color b)
+    {
+        static double Channel(byte value)
+        {
+            double c = value / 255.0;
+            return c <= 0.03928 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
+        }
+        static double Luminance(Color c) => 0.2126 * Channel(c.R) + 0.7152 * Channel(c.G) + 0.0722 * Channel(c.B);
+        double x = Luminance(a), y = Luminance(b);
+        return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05);
+    }
 
     /// <summary>The colour of the window's own ground, as it is drawn.</summary>
     private static Color Ground(Window window)

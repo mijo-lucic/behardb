@@ -76,6 +76,13 @@
                             <TextBlock Text="New query" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
+                    <Button Classes="action icon" Command="{Binding OpenSqlFileCommand}" HotKey="Ctrl+O" AutomationProperties.Name="Open SQL file">
+                        <ToolTip.Tip>
+                            <views:ActionTip Title="Open SQL file" Keys="Ctrl+O"
+                                             Details="Opens a script in an editor on the selected connection. It runs only when you say so." />
+                        </ToolTip.Tip>
+                        <Path Classes="icon" Data="{StaticResource IconOpenFile}" />
+                    </Button>
                     <Button Classes="action" Command="{Binding OpenTableDataCommand}">
                         <ToolTip.Tip>
                             <views:ActionTip Title="View data" Keys="Enter or double-click, in the tree"
@@ -224,7 +231,7 @@
                 <TabControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:TabViewModel">
                         <StackPanel Orientation="Horizontal" Spacing="6">
-                            <TextBlock Text="{Binding Title}" FontSize="13" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Title}" FontSize="13" VerticalAlignment="Center" ToolTip.Tip="{Binding TitleTip}" />
                             <TextBlock Text="●" FontSize="9" VerticalAlignment="Center" IsVisible="{Binding HasUnsavedChanges}"
                                        Foreground="{DynamicResource BeharWarningBrush}" AutomationProperties.Name="Unsaved changes" />
                             <Button Classes="action icon small" Command="{Binding CloseCommand}" AutomationProperties.Name="Close tab">

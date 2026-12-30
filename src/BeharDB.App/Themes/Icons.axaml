@@ -14,6 +14,8 @@
   <StreamGeometry x:Key="IconRefresh">M13.5,8 A5.5,5.5 0 1 1 11.7,3.9 L13.5,5.5 M13.5,2.25 V5.5 H10.25</StreamGeometry>
   <!-- Page with a plus -->
   <StreamGeometry x:Key="IconNewQuery">M7,14 H3.5 V2 H9 L12.5,5.5 V7.5 M9,2 V5.5 H12.5 M12,9.5 V14.5 M9.5,12 H14.5</StreamGeometry>
+  <!-- Folder -->
+  <StreamGeometry x:Key="IconOpenFile">M2,13 V3 H6.25 L7.75,4.75 H14 V13 Z M2,7.25 H14</StreamGeometry>
   <!-- Table grid -->
   <StreamGeometry x:Key="IconViewData">M2,2.75 H14 V13.25 H2 Z M2,6.25 H14 M2,9.75 H14 M6.25,6.25 V13.25</StreamGeometry>
   <!-- Tree of three objects -->

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using BeharDB.App.Services;
@@ -51,6 +52,7 @@ public partial class MainViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(DisconnectCommand))]
     [NotifyCanExecuteChangedFor(nameof(RefreshCommand))]
     [NotifyCanExecuteChangedFor(nameof(NewQueryCommand))]
+    [NotifyCanExecuteChangedFor(nameof(OpenSqlFileCommand))]
     [NotifyCanExecuteChangedFor(nameof(OpenTableDataCommand))]
     [NotifyCanExecuteChangedFor(nameof(BackupCommand))]
     [NotifyCanExecuteChangedFor(nameof(RestoreCommand))]
@@ -125,6 +127,49 @@ public partial class MainViewModel : ViewModelBase
         AddTab(tab);
     }
 
+    /// <summary>Set by the view: asks for a SQL file to open, and returns its path or null.</summary>
+    public Func<Task<string?>>? PickSqlFile { get; set; }
+
+    /// <summary>Set by the view: asks where to save a script, with a suggested name, and returns the path or null.</summary>
+    public Func<string, Task<string?>>? PickSaveSqlFile { get; set; }
+
+    /// <summary>
+    /// Opens a SQL file in an editor tab on the connection of the selected tree node, without running it.
+    /// A file that is already open there gets its tab selected instead of a second one.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanOpenQuery))]
+    private async Task OpenSqlFileAsync()
+    {
+        // Taken before the question: the file belongs to what was selected when the user asked for it.
+        if (SessionOf(SelectedNode) is not { } session || PickSqlFile is null || await PickSqlFile() is not { } path)
+        {
+            return;
+        }
+
+        try
+        {
+            path = Path.GetFullPath(path);
+            var open = Tabs.OfType<QueryTabViewModel>().FirstOrDefault(t =>
+                Equals(t.Profile, session.Profile) && string.Equals(t.FilePath, path, StringComparison.OrdinalIgnoreCase));
+            if (open is not null)
+            {
+                SelectedTab = open;
+                FocusSelectedTab?.Invoke();
+                return;
+            }
+
+            var file = await SqlFile.ReadAsync(path);
+            AddTab(new QueryTabViewModel(file, session, _manager));
+            StatusText = file.IsCodePage
+                ? $"Opened {file.Name} as {file.Encoding.WebName}, because it is not UTF-8. Check its special characters."
+                : $"Opened {file.Name}.";
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Could not open {Path.GetFileName(path)}: {ex.Message}";
+        }
+    }
+
     /// <summary>
     /// Shows the rows of a table or view: the given tree node, or the selected one when null.
     /// A table that is already open gets its tab selected instead of a second one.
@@ -158,6 +203,10 @@ public partial class MainViewModel : ViewModelBase
     {
         tab.CloseRequested += OnTabCloseRequested;
         tab.Confirm = question => Confirm?.Invoke(question) ?? Task.FromResult(false);
+        if (tab is QueryTabViewModel query)
+        {
+            query.PickSaveFile = name => PickSaveSqlFile?.Invoke(name) ?? Task.FromResult<string?>(null);
+        }
         Tabs.Add(tab);
         SelectedTab = tab;
         OnPropertyChanged(nameof(HasNoTabs));
