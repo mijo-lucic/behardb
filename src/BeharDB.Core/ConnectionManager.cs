@@ -57,9 +57,14 @@ public sealed class ConnectionManager
         _secrets.Remove(SecretKey(profile));
     }
 
-    /// <summary>Opens a session for a saved profile, using its stored password.</summary>
-    public Task<IDbSession> OpenSessionAsync(ConnectionProfile profile, CancellationToken ct = default) =>
-        Providers.Get(profile.ProviderId).OpenSessionAsync(profile with { Password = GetPassword(profile) }, ct);
+    /// <summary>
+    /// Opens a session for a saved profile, using its stored password. That of a read-only profile refuses changes.
+    /// </summary>
+    public async Task<IDbSession> OpenSessionAsync(ConnectionProfile profile, CancellationToken ct = default)
+    {
+        var session = await Providers.Get(profile.ProviderId).OpenSessionAsync(profile with { Password = GetPassword(profile) }, ct);
+        return profile.ReadOnly ? new ReadOnlySession(session) : session;
+    }
 
     /// <summary>Tests a profile exactly as given, for example while it is being edited.</summary>
     public Task<ServerInfo> TestAsync(ConnectionProfile profile, CancellationToken ct = default) =>
@@ -75,7 +80,7 @@ public sealed class ConnectionManager
 
     /// <summary>Restores into a database on a saved profile's server, using its stored password.</summary>
     public Task<RestoreResult> RestoreAsync(ConnectionProfile profile, RestoreRequest request, IProgress<string>? progress = null, CancellationToken ct = default) =>
-        RequireBackup(profile).RestoreAsync(profile with { Password = GetPassword(profile) }, request, progress, ct);
+        RequireBackup(RequireWritable(profile)).RestoreAsync(profile with { Password = GetPassword(profile) }, request, progress, ct);
 
     /// <summary>The database administration of a profile's engine, or null when it has none.</summary>
     public IDatabaseAdmin? GetDatabaseAdmin(ConnectionProfile profile) =>
@@ -87,11 +92,14 @@ public sealed class ConnectionManager
 
     /// <summary>Creates an empty database on a saved profile's server, using its stored password.</summary>
     public Task CreateDatabaseAsync(ConnectionProfile profile, string database, CancellationToken ct = default) =>
-        RequireAdmin(profile).CreateDatabaseAsync(profile with { Password = GetPassword(profile) }, database, ct);
+        RequireAdmin(RequireWritable(profile)).CreateDatabaseAsync(profile with { Password = GetPassword(profile) }, database, ct);
 
     /// <summary>Deletes a database on a saved profile's server, using its stored password.</summary>
     public Task DropDatabaseAsync(ConnectionProfile profile, string database, CancellationToken ct = default) =>
-        RequireAdmin(profile).DropDatabaseAsync(profile with { Password = GetPassword(profile) }, database, ct);
+        RequireAdmin(RequireWritable(profile)).DropDatabaseAsync(profile with { Password = GetPassword(profile) }, database, ct);
+
+    private static ConnectionProfile RequireWritable(ConnectionProfile profile) =>
+        profile.ReadOnly ? throw new InvalidOperationException($"The connection {profile.Name} is read-only.") : profile;
 
     private IDatabaseAdmin RequireAdmin(ConnectionProfile profile) =>
         GetDatabaseAdmin(profile) ?? throw new NotSupportedException($"{Providers.Get(profile.ProviderId).DisplayName} cannot list, create or delete databases.");

@@ -73,7 +73,7 @@ public sealed class DatabaseTreeTests : IDisposable
 
         Assert.Equal("public", Assert.Single(connection.Children).Title);
         main.SelectedNode = connection;
-        Assert.False(main.IsDatabaseSelected);
+        Assert.False(main.CanDeleteDatabase);
         Assert.False(main.DeleteDatabaseCommand.CanExecute(null));
     }
 
