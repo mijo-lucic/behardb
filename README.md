@@ -9,6 +9,7 @@ BeharDB is a free desktop database manager for PostgreSQL on Windows. It combine
 - **Connection profiles** — Test, save, and manage PostgreSQL connections. BeharDB stores profiles locally and encrypts saved passwords with Windows DPAPI for the current user.
 - **Object browser** — Expand a connection to explore schemas, tables, views, and materialized views. Double-click a table or view to open its rows.
 - **SQL editor** — Write SQL with syntax highlighting. Run a whole script or just the selected text, cancel a running query, and inspect result sets, row counts, execution times, and errors.
+- **SQL files** — Press `Ctrl+O` to open a `.sql` file in a query tab on the selected connection; nothing runs until you say so. `Ctrl+S` saves it in the encoding it had, and saves a new query under a name you choose. A dot marks a file with unsaved changes, and BeharDB asks before you close it. Files can be up to 10 MB. `psql` commands such as `\i`, and the data of `COPY … FROM stdin`, do not run in a query tab: use **Restore…** for a script made by `pg_dump`.
 - **IntelliSense** — Press `Ctrl+Space` in a query tab for SQL keywords, PostgreSQL functions, schemas, tables, views, CTEs and columns. Suggestions also appear after a qualifying dot or two characters of a name.
 - **Data grid** — Browse 500 rows per page, click a column header to sort, or filter with a SQL condition such as `id > 100`.
 - **SQL preview** — View and modify the query behind the grid. The grid refreshes automatically when you pause typing, and custom query results are read-only.
