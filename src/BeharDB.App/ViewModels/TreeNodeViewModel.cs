@@ -149,6 +149,7 @@ public abstract partial class SessionNodeViewModel : TreeNodeViewModel
         {
             Status($"Connecting to {DisplayName}…");
             _session = await Manager.OpenSessionAsync(Profile);
+            OnPropertyChanged(nameof(IsConnected));
             Status($"Connected to {DisplayName}.");
         }
 
@@ -179,6 +180,7 @@ public abstract partial class SessionNodeViewModel : TreeNodeViewModel
         if (_session is { } session)
         {
             _session = null;
+            OnPropertyChanged(nameof(IsConnected));
             await session.DisposeAsync();
         }
     }
@@ -218,6 +220,7 @@ public sealed partial class ConnectionNodeViewModel : SessionNodeViewModel
         Status($"Connecting to {Profile.Name}…");
         var names = await Manager.ListDatabasesAsync(Profile);
         _listed = true;
+        OnPropertyChanged(nameof(IsConnected));
         Status($"Connected to {Profile.Name}.");
         return names.Select(TreeNodeViewModel (name) => new DatabaseNodeViewModel(Profile with { Database = name }, Profile.Name, Manager, Status))
             .ToList();
@@ -226,6 +229,7 @@ public sealed partial class ConnectionNodeViewModel : SessionNodeViewModel
     public override async Task CloseAsync()
     {
         _listed = false;
+        OnPropertyChanged(nameof(IsConnected));
         await CloseDatabasesAsync();
         await base.CloseAsync();
     }
