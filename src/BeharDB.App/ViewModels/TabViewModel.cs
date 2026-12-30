@@ -34,8 +34,9 @@ public abstract partial class TabViewModel : ViewModelBase, IAsyncDisposable
 
     public ConnectionProfile Profile { get; }
 
-    /// <summary>The connection, and its database when the connection lists them all.</summary>
-    public string ConnectionName => Profile.ShowAllDatabases ? $"{Profile.Name} · {Profile.Database}" : Profile.Name;
+    /// <summary>The connection, its database when the connection lists them all, and whether it is read-only.</summary>
+    public string ConnectionName =>
+        (Profile.ShowAllDatabases ? $"{Profile.Name} · {Profile.Database}" : Profile.Name) + (Profile.ReadOnly ? " · read-only" : "");
 
     /// <summary>The environment of the connection, which marks the tab.</summary>
     public ConnectionEnvironment ConnectionEnvironment => ConnectionEnvironment.Find(Profile.Environment);

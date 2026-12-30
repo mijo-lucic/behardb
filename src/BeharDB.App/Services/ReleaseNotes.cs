@@ -27,6 +27,7 @@ public static class ReleaseNotes
             "The name of a backup file holds the connection, as in dump-micromap-STG-….",
             "Put the connections in your own order: right-click one and choose Move up or Move down, or press Alt+Up or Alt+Down.",
             "Right-click in the tree to connect, disconnect, edit or delete a connection, open a query, view data or refresh.",
+            "Make a connection read-only in its settings. Its queries can then read, but not change anything.",
             "Mark a connection as Local, Dev, Testing, Staging or Production. A coloured badge shows it in the tree and on every tab.",
         ]),
         new("1.3.0",

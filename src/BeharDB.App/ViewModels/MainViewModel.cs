@@ -65,7 +65,7 @@ public partial class MainViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(CanConnect))]
     [NotifyPropertyChangedFor(nameof(CanDisconnect))]
     [NotifyPropertyChangedFor(nameof(IsTableSelected))]
-    [NotifyPropertyChangedFor(nameof(IsDatabaseSelected))]
+    [NotifyPropertyChangedFor(nameof(CanDeleteDatabase))]
     [NotifyPropertyChangedFor(nameof(CanCreateDatabase))]
     public partial TreeNodeViewModel? SelectedNode { get; set; }
 
@@ -317,7 +317,10 @@ public partial class MainViewModel : ViewModelBase
         var replacement = CreateNode(profile);
         Connections[Connections.IndexOf(node)] = replacement;
         SelectedNode = replacement;
-        StatusText = $"Saved connection {profile.Name}.";
+        // Open tabs keep the settings they were opened with.
+        int writable = profile.ReadOnly ? Tabs.Count(t => t.Profile.Id == profile.Id && !t.Profile.ReadOnly) : 0;
+        StatusText = $"Saved connection {profile.Name}." +
+            (writable == 0 ? "" : $" {writable} tab(s) opened before can still change data: close them to make it read-only everywhere.");
     }
 
     [RelayCommand(CanExecute = nameof(HasSelectedConnection))]
@@ -418,8 +421,10 @@ public partial class MainViewModel : ViewModelBase
         }
     }
 
+    private bool CanRestore => CanBackup && ConnectionOfSelection is { Profile.ReadOnly: false };
+
     /// <summary>Restores a backup file into a database on the server of the selected connection.</summary>
-    [RelayCommand(CanExecute = nameof(CanBackup))]
+    [RelayCommand(CanExecute = nameof(CanRestore))]
     private async Task RestoreAsync()
     {
         if (ConnectionOfSelection is not { } connection || SessionOf(SelectedNode)?.Profile is not { } profile || ShowRestoreDialog is null)
@@ -454,8 +459,10 @@ public partial class MainViewModel : ViewModelBase
         }
     }
 
-    /// <summary>True when the selected node is in a connection that lists every database, where a new one shows.</summary>
-    public bool CanCreateDatabase => ConnectionOfSelection is { ShowsAllDatabases: true };
+    /// <summary>
+    /// True when the selected node is in a connection that lists every database, where a new one shows, and that is not read-only.
+    /// </summary>
+    public bool CanCreateDatabase => ConnectionOfSelection is { ShowsAllDatabases: true, Profile.ReadOnly: false };
 
     /// <summary>Creates an empty database on the server of the selected connection, and selects it.</summary>
     [RelayCommand(CanExecute = nameof(CanCreateDatabase))]
@@ -489,11 +496,11 @@ public partial class MainViewModel : ViewModelBase
         StatusText = $"Created the database {name}.";
     }
 
-    /// <summary>True when the selected tree node is a database of a connection that lists them all.</summary>
-    public bool IsDatabaseSelected => SelectedNode is DatabaseNodeViewModel;
+    /// <summary>True when the selected tree node is a database of a connection that lists them all and is not read-only.</summary>
+    public bool CanDeleteDatabase => SelectedNode is DatabaseNodeViewModel { Profile.ReadOnly: false };
 
     /// <summary>Deletes the selected database on its server. The connection stays.</summary>
-    [RelayCommand(CanExecute = nameof(IsDatabaseSelected))]
+    [RelayCommand(CanExecute = nameof(CanDeleteDatabase))]
     private async Task DeleteDatabaseAsync()
     {
         if (SelectedNode is not DatabaseNodeViewModel database || ConnectionOf(database) is not { } connection)

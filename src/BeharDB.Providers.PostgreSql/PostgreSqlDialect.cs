@@ -55,6 +55,39 @@ public sealed partial class PostgreSqlDialect : ICompletionDialect
         return result;
     }
 
+    /// <summary>
+    /// True for SET and RESET, which change the session and no data. Only for a statement that the server
+    /// takes as a single one: what follows the first word is not looked at.
+    /// </summary>
+    internal static bool IsSetting(string statement)
+    {
+        int i = 0;
+        while (i < statement.Length)
+        {
+            if (char.IsWhiteSpace(statement[i]))
+            {
+                i++;
+            }
+            else if (string.CompareOrdinal(statement, i, "--", 0, 2) == 0)
+            {
+                int end = statement.IndexOf('\n', i);
+                i = end < 0 ? statement.Length : end + 1;
+            }
+            else if (string.CompareOrdinal(statement, i, "/*", 0, 2) == 0)
+            {
+                i = SkipBlockComment(statement, i);
+            }
+            else
+            {
+                break;
+            }
+        }
+
+        int start = i;
+        while (i < statement.Length && (char.IsLetterOrDigit(statement[i]) || statement[i] is '_' or '$')) i++;
+        return statement[start..i].ToLowerInvariant() is "set" or "reset";
+    }
+
     public SqlStatement BuildPageQuery(TablePageRequest request)
     {
         // On lines of its own for the same reason as the filter.

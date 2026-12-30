@@ -610,7 +610,7 @@ public sealed partial class TableDataTabViewModel : TabViewModel
     private void Show(TablePage page, ISqlDialect dialect)
     {
         // The columns of typed SQL may hold anything, so they cannot be written back to the table.
-        bool editable = _shown.Sql is null && Table.Kind == DbObjectKind.Table && TableEdits.CanTrack(page.Columns, _primaryKey!);
+        bool editable = !Profile.ReadOnly && _shown.Sql is null && Table.Kind == DbObjectKind.Table && TableEdits.CanTrack(page.Columns, _primaryKey!);
         // Keep the same result while the columns match, so the grid keeps its column widths.
         if (Data is { } data && data.Columns.SequenceEqual(page.Columns) && data.Edits is not null == editable)
         {
@@ -653,6 +653,7 @@ public sealed partial class TableDataTabViewModel : TabViewModel
             : " No primary key, so rows may repeat or be missing between pages.";
         string where = _shown.Filter is null ? "" : $" where {_shown.Filter}";
         string readOnly = Edits is not null ? ""
+            : Profile.ReadOnly ? " Read-only connection."
             : _shown.Sql is not null ? " Read-only: these are the rows of your SQL."
             : Table.Kind != DbObjectKind.Table ? " Read-only: this is a view."
             : order.Length > 0 ? " Read-only."
