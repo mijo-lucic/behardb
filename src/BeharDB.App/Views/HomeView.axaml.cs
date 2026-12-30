@@ -15,7 +15,9 @@ public sealed class GuideStep
 
     private string _keys = "";
 
-    public string Details { get; set; } = "";
+    public string Details { get => _details; set => _details = Shortcuts.ForProse(value); }
+
+    private string _details = "";
 }
 
 /// <summary>The home page: a quick guide and what is new. Shown while no tab is open, and in the Home tab.</summary>

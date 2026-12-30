@@ -76,7 +76,7 @@
                             <TextBlock Text="New query" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
-                    <Button Classes="action icon" Command="{Binding OpenSqlFileCommand}" HotKey="Ctrl+O" AutomationProperties.Name="Open SQL file">
+                    <Button Classes="action icon" Command="{Binding OpenSqlFileCommand}" HotKey="{views:Shortcut Ctrl+O}" AutomationProperties.Name="Open SQL file">
                         <ToolTip.Tip>
                             <views:ActionTip Title="Open SQL file" Keys="Ctrl+O"
                                              Details="Opens a script in an editor on the selected connection. It runs only when you say so." />

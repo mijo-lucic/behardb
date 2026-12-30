@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using BeharDB.App.Views;
 
 namespace BeharDB.App.Services;
 
@@ -49,6 +50,9 @@ public static class ReleaseNotes
     {
         string? newest = All.FirstOrDefault(n => n.Version is not null)?.Version;
         bool isNewer = Version.TryParse(currentVersion, out var current) && Version.TryParse(newest, out var listed) && current > listed;
-        return All.Select(n => n.Version is null && isNewer ? n with { Heading = currentVersion } : n).ToList();
+        return All
+            .Select(n => n.Version is null && isNewer ? n with { Heading = currentVersion } : n)
+            .Select(n => n with { Changes = n.Changes.Select(Shortcuts.ForProse).ToList() })
+            .ToList();
     }
 }

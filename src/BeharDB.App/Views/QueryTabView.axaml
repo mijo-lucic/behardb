@@ -25,7 +25,7 @@
                 </ToolTip.Tip>
                 <Path Classes="icon" Data="{StaticResource IconStop}" />
             </Button>
-            <Button Classes="action icon" Command="{Binding SaveCommand}" HotKey="Ctrl+S" AutomationProperties.Name="Save">
+            <Button Classes="action icon" Command="{Binding SaveCommand}" HotKey="{views:Shortcut Ctrl+S}" AutomationProperties.Name="Save">
                 <ToolTip.Tip>
                     <views:ActionTip Title="Save" Keys="Ctrl+S"
                                      Details="Writes the script to its file. A new query asks for a name first." />

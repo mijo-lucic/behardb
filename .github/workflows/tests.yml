@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   unit:
-    name: Unit tests (${{ matrix.os }})
+    name: Unit tests on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
@@ -28,6 +28,17 @@ jobs:
           dotnet-version: '10.0.x'
       - name: Run unit and provider contract tests
         run: dotnet test ./BeharDB.slnx --filter 'Category!=Integration'
+
+  unit-result:
+    # main requires a check named "Unit tests". It passes when the unit tests passed on every system.
+    name: Unit tests
+    needs: unit
+    if: ${{ always() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: Check that the unit tests passed on Windows, Linux and macOS
+        run: test "${{ needs.unit.result }}" = success
 
   postgres-integration:
     name: PostgreSQL integration tests

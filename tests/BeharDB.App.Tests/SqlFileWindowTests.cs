@@ -114,7 +114,7 @@ public sealed class SqlFileWindowTests(AvaloniaTestSession avalonia) : IDisposab
         _window.KeyTextInput("-");
         Dispatcher.UIThread.RunJobs();
         Assert.True(ShowsUnsavedDot);
-        Press(PhysicalKey.Z, Ctrl);
+        Press(PhysicalKey.Z, SystemKeys.Undo);
         Assert.False(ShowsUnsavedDot);
 
         _window.KeyTextInput("-");

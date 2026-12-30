@@ -23,8 +23,7 @@ public class ShortcutTests
     private const RawInputModifiers Ctrl = RawInputModifiers.Control;
     private const RawInputModifiers CtrlShift = RawInputModifiers.Control | RawInputModifiers.Shift;
 
-    // Undo in the editor is the system's own key, not one of BeharDB's: Cmd+Z on a Mac, Ctrl+Z elsewhere.
-    private static readonly RawInputModifiers Undo = OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
+    private static readonly RawInputModifiers Undo = SystemKeys.Undo;
 
     private readonly FakeDatabaseProvider _provider = new();
     private readonly ConnectionManager _manager;
@@ -818,6 +817,18 @@ public class ShortcutTests
                 Assert.Empty(_main.Tabs);
 
                 Press(PhysicalKey.T, Cmd);
+
+                // Every shortcut on screen, the query tab's included, uses Cmd: none was left on Ctrl but Ctrl+Space.
+                var gestures = _window.GetVisualDescendants().Prepend(_window)
+                    .SelectMany(v => v switch
+                    {
+                        Button { HotKey: { } hotKey } => [hotKey],
+                        InputElement input => input.KeyBindings.Select(b => b.Gesture).OfType<KeyGesture>(),
+                        _ => [],
+                    })
+                    .ToList();
+                Assert.Contains(gestures, g => g.Key == Key.S && g.KeyModifiers == KeyModifiers.Meta);
+                Assert.DoesNotContain(gestures, g => g.KeyModifiers.HasFlag(KeyModifiers.Control) && g.Key != Key.Space);
                 Editor.Text = "select 1";
                 Press(PhysicalKey.Enter, Cmd);
                 await (QueryTab.RunCommand.ExecutionTask ?? Task.CompletedTask);
@@ -858,5 +869,26 @@ public class ShortcutTests
         Assert.Contains(HelpDialog.Shortcuts, s => s is { Action: "Close tab", Keys: "Ctrl+W" });
         Assert.False(Shortcuts.IsInsert(Key.I, KeyModifiers.Meta));
         Assert.Equal("Insert, in the rows", Shortcuts.ForDisplay("Insert, in the rows"));
+    }
+
+    /// <summary>
+    /// A shortcut written as HotKey="Ctrl+S" stays Ctrl on a Mac. Views that the tests do not open are covered here,
+    /// so that a new shortcut cannot miss the Mac until the Mac runner finds it.
+    /// </summary>
+    [Fact]
+    public void Every_ctrl_shortcut_in_the_views_becomes_cmd_on_a_mac()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "BeharDB.slnx")))
+        {
+            root = root.Parent;
+        }
+        Assert.NotNull(root);
+
+        var raw = Directory.EnumerateFiles(Path.Combine(root.FullName, "src", "BeharDB.App"), "*.axaml", SearchOption.AllDirectories)
+            .SelectMany(file => File.ReadLines(file).Select((line, i) => (file: Path.GetFileName(file), line: i + 1, text: line)))
+            .Where(l => System.Text.RegularExpressions.Regex.IsMatch(l.text, @"(HotKey|Gesture)=""Ctrl\+"))
+            .Select(l => $"{l.file}:{l.line}");
+        Assert.Empty(raw); // write {views:Shortcut Ctrl+...} instead
     }
 }

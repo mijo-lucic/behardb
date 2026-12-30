@@ -62,11 +62,15 @@ public static partial class Shortcuts
         }
     }
 
-    /// <summary>A text such as "Ctrl+S to save", as this system writes it: "Cmd+S to save" on a Mac.</summary>
-    public static string ForDisplay(string text) =>
-        UseMacKeys
-            ? InsertKey().Replace(DeleteKey().Replace(CtrlNotSpace().Replace(text, "Cmd+"), "Cmd+Delete"), "Cmd+I")
-            : text;
+    /// <summary>A shortcut such as "Ctrl+S to save", as this system writes it: "Cmd+S to save" on a Mac.</summary>
+    public static string ForDisplay(string keys) =>
+        UseMacKeys ? InsertKey().Replace(DeleteKey().Replace(ForProse(keys), "Cmd+Delete"), "Cmd+I") : keys;
+
+    /// <summary>
+    /// A sentence that names shortcuts, as in "Ctrl+O opens a file": Cmd on a Mac. Unlike <see cref="ForDisplay"/>
+    /// it leaves the words Delete and Insert alone, since a sentence may mean the action and not the key.
+    /// </summary>
+    public static string ForProse(string text) => UseMacKeys ? CtrlNotSpace().Replace(text, "Cmd+") : text;
 
     [GeneratedRegex(@"Ctrl\+(?!Space)")]
     private static partial Regex CtrlNotSpace();
