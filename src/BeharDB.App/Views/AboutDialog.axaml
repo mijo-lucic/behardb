@@ -17,7 +17,7 @@
                 <StackPanel Margin="0,6,0,0" Spacing="2">
                     <TextBlock Text="Authors" FontSize="12" Foreground="{DynamicResource BeharTextMutedBrush}" />
                     <TextBlock Text="Mijo Lučić" />
-                    <TextBlock Text="Adis Čordić" />
+                    <TextBlock Text="Adis Ćordić" />
                 </StackPanel>
             </StackPanel>
         </Grid>
