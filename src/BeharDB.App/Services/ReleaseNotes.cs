@@ -26,6 +26,8 @@ public static class ReleaseNotes
             "Choose the schemas to back up. Schemas you have no access to start unchecked, so the backup does not fail on them.",
             "The name of a backup file holds the connection, as in dump-micromap-STG-….",
             "Put the connections in your own order: right-click one and choose Move up or Move down, or press Alt+Up or Alt+Down.",
+            "Right-click in the tree to connect, disconnect, edit or delete a connection, open a query, view data or refresh.",
+            "Mark a connection as Local, Dev, Testing, Staging or Production. A coloured badge shows it in the tree and on every tab.",
         ]),
         new("1.3.0",
         [

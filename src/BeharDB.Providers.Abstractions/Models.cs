@@ -31,6 +31,12 @@ public sealed record ConnectionProfile
     public bool ShowAllDatabases { get; init; }
 
     /// <summary>
+    /// What the database is used for, such as "production", or null when not marked. Only the app
+    /// reads it, to mark the connection; it does not change how BeharDB connects.
+    /// </summary>
+    public string? Environment { get; init; }
+
+    /// <summary>
     /// Where the connection stands in the list, first to last. Connections that were never moved
     /// share 0 and stand in name order before the others.
     /// </summary>

@@ -21,6 +21,7 @@ public sealed class ConnectionStorageTests : IDisposable
         Database = "orders",
         Username = "app",
         Password = password,
+        Environment = "dev",
         Options = new Dictionary<string, string> { ["SSL Mode"] = "Require" },
     };
 
@@ -35,6 +36,14 @@ public sealed class ConnectionStorageTests : IDisposable
         Assert.Equal(profile with { Password = null, Options = loaded.Options }, loaded);
         Assert.Equal("Require", loaded.Options["SSL Mode"]);
         Assert.DoesNotContain(Secret, File.ReadAllText(Path.Combine(_directory, "connections.json")));
+    }
+
+    [Fact]
+    public void A_profile_saved_before_environments_loads_without_one()
+    {
+        File.WriteAllText(Path.Combine(_directory, "connections.json"), """[{ "Name": "old", "ProviderId": "fake" }]""");
+
+        Assert.Null(Assert.Single(new JsonConnectionProfileStore(_directory).Load()).Environment);
     }
 
     [Fact]

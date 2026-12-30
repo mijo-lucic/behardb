@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using BeharDB.App.Services;
 using BeharDB.Core;
 using BeharDB.Providers.Abstractions;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -13,10 +14,12 @@ public partial class ConnectionDialogViewModel : ViewModelBase
 {
     private readonly ConnectionManager _manager;
     private readonly Guid _id;
+    private readonly ConnectionProfile? _existing;
 
     public ConnectionDialogViewModel(ConnectionManager manager, ConnectionProfile? existing = null)
     {
         _manager = manager;
+        _existing = existing;
         Providers = manager.Providers.All.OrderBy(p => p.DisplayName).ToList();
         IsNew = existing is null;
         _id = existing?.Id ?? Guid.NewGuid();
@@ -25,6 +28,7 @@ public partial class ConnectionDialogViewModel : ViewModelBase
             ? Providers.FirstOrDefault()
             : Providers.FirstOrDefault(p => string.Equals(p.Id, existing.ProviderId, StringComparison.OrdinalIgnoreCase));
         Name = existing?.Name ?? "";
+        SelectedEnvironment = ConnectionEnvironment.Find(existing?.Environment);
         Host = existing?.Host ?? "localhost";
         Port = (existing?.Port ?? 5432).ToString();
         Database = existing?.Database ?? "postgres";
@@ -36,6 +40,8 @@ public partial class ConnectionDialogViewModel : ViewModelBase
 
     public IReadOnlyList<IDatabaseProvider> Providers { get; }
 
+    public IReadOnlyList<ConnectionEnvironment> Environments => ConnectionEnvironment.All;
+
     public bool IsNew { get; }
 
     public string WindowTitle => IsNew ? "New connection" : "Edit connection";
@@ -45,6 +51,10 @@ public partial class ConnectionDialogViewModel : ViewModelBase
 
     [ObservableProperty]
     public partial string Name { get; set; }
+
+    /// <summary>What the database is used for. It only marks the connection.</summary>
+    [ObservableProperty]
+    public partial ConnectionEnvironment SelectedEnvironment { get; set; }
 
     [ObservableProperty]
     public partial string Host { get; set; }
@@ -99,10 +109,11 @@ public partial class ConnectionDialogViewModel : ViewModelBase
         }
         else
         {
-            return new ConnectionProfile
+            var profile = new ConnectionProfile
             {
                 Id = _id,
                 Name = Name.Trim(),
+                Environment = SelectedEnvironment.Id,
                 ProviderId = SelectedProvider.Id,
                 Host = Host.Trim(),
                 Port = port,
@@ -111,6 +122,10 @@ public partial class ConnectionDialogViewModel : ViewModelBase
                 Username = string.IsNullOrWhiteSpace(Username) ? null : Username.Trim(),
                 Password = Password,
             };
+            // The dialog has no field for the options, such as SSL Mode, so keep them. They mean nothing to another engine.
+            return string.Equals(_existing?.ProviderId, profile.ProviderId, StringComparison.OrdinalIgnoreCase)
+                ? profile with { Options = _existing!.Options }
+                : profile;
         }
         return null;
     }

@@ -69,7 +69,7 @@ public class ViewModelTests
         connection.IsExpanded = true;
         await connection.EnsureLoadedAsync();
         main.SelectedNode = connection.Children[0];
-        Assert.False(main.IsConnectionSelected);
+        Assert.False(main.HasSelectedConnection);
         Assert.False(main.MoveConnectionUpCommand.CanExecute(null));
     }
 
@@ -135,6 +135,34 @@ public class ViewModelTests
         Assert.False(connection.IsConnected);
         Assert.False(connection.IsExpanded);
         Assert.Equal("Loading…", Assert.Single(connection.Children).Title);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Connect_and_disconnect_are_offered_by_the_state_of_the_connection(bool showAll)
+    {
+        _manager.Save(new ConnectionProfile { Name = "dev", ProviderId = "fake", Host = "h", ShowAllDatabases = showAll });
+        var main = new MainViewModel(_manager);
+        main.SelectedNode = main.Connections[0];
+        var changed = new List<string?>();
+        main.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        Assert.Equal((true, false), (main.CanConnect, main.CanDisconnect));
+
+        // A failed attempt leaves the node expanded, and Connect tries again.
+        _provider.FailWith = new InvalidOperationException("server is down");
+        await main.ConnectCommand.ExecuteAsync(null);
+        Assert.Equal((true, false), (main.CanConnect, main.CanDisconnect));
+
+        _provider.FailWith = null;
+        await main.ConnectCommand.ExecuteAsync(null);
+        Assert.Equal((false, true), (main.CanConnect, main.CanDisconnect));
+        Assert.Contains(nameof(main.CanDisconnect), changed);
+
+        changed.Clear();
+        await main.DisconnectCommand.ExecuteAsync(null);
+        Assert.Equal((true, false), (main.CanConnect, main.CanDisconnect));
+        Assert.Contains(nameof(main.CanConnect), changed);
     }
 
     [Fact]
@@ -277,6 +305,71 @@ public class ViewModelTests
 
         Assert.NotNull(saved);
         Assert.Equal(("dev", "fake", "db", 6000, "pw"), (saved.Name, saved.ProviderId, saved.Host, saved.Port, saved.Password));
+    }
+
+    [Fact]
+    public void Dialog_offers_the_environments_and_starts_without_one()
+    {
+        var dialog = new ConnectionDialogViewModel(_manager) { Name = "dev" };
+
+        Assert.Equal(["None", "Local", "Dev", "Testing", "Staging", "Production"], dialog.Environments.Select(e => e.Name));
+        Assert.Equal("None", dialog.SelectedEnvironment.Name);
+        Assert.Null(dialog.BuildProfile(out _)!.Environment);
+    }
+
+    [Fact]
+    public async Task Editing_the_environment_saves_it_and_marks_the_connection_and_its_new_tabs()
+    {
+        SaveProfile();
+        var preselected = new List<string>();
+        string choice = "Production";
+        var main = new MainViewModel(_manager)
+        {
+            ShowConnectionDialog = dialog =>
+            {
+                preselected.Add(dialog.SelectedEnvironment.Name);
+                dialog.SelectedEnvironment = dialog.Environments.Single(e => e.Name == choice);
+                return Task.FromResult(dialog.BuildProfile(out _));
+            },
+        };
+        main.SelectedNode = main.Connections[0];
+        Assert.Equal("", main.Connections[0].ConnectionEnvironment.Code);
+
+        await main.EditConnectionCommand.ExecuteAsync(null);
+        Assert.Equal("production", Assert.Single(_manager.GetProfiles()).Environment);
+        Assert.Equal("PROD", Assert.Single(main.Connections).ConnectionEnvironment.Code);
+        main.NewQueryCommand.Execute(null);
+        Assert.Equal("PROD", main.SelectedTab!.ConnectionEnvironment.Code);
+
+        choice = "None";
+        await main.EditConnectionCommand.ExecuteAsync(null);
+        Assert.Equal(["None", "Production"], preselected);
+        Assert.Null(Assert.Single(_manager.GetProfiles()).Environment);
+    }
+
+    [Fact]
+    public void Editing_keeps_the_options_that_the_dialog_does_not_show()
+    {
+        var profile = new ConnectionProfile
+        {
+            Name = "dev", ProviderId = "fake", Host = "db", Port = 5432,
+            Options = new Dictionary<string, string> { ["SSL Mode"] = "Require" },
+        };
+        var dialog = new ConnectionDialogViewModel(_manager, profile) { Name = "renamed" };
+
+        var edited = dialog.BuildProfile(out _)!;
+
+        Assert.Equal("renamed", edited.Name);
+        Assert.Equal("Require", edited.Options["SSL Mode"]);
+        Assert.Empty(new ConnectionDialogViewModel(_manager) { Name = "new" }.BuildProfile(out _)!.Options);
+    }
+
+    [Fact]
+    public void An_unknown_environment_shows_as_none()
+    {
+        _manager.Save(new ConnectionProfile { Name = "x", ProviderId = "fake", Environment = "moon" });
+
+        Assert.Equal("None", Assert.Single(new MainViewModel(_manager).Connections).ConnectionEnvironment.Name);
     }
 
     [Fact]

@@ -51,6 +51,7 @@ public partial class MainViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(DeleteConnectionCommand))]
     [NotifyCanExecuteChangedFor(nameof(MoveConnectionUpCommand))]
     [NotifyCanExecuteChangedFor(nameof(MoveConnectionDownCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ConnectCommand))]
     [NotifyCanExecuteChangedFor(nameof(DisconnectCommand))]
     [NotifyCanExecuteChangedFor(nameof(RefreshCommand))]
     [NotifyCanExecuteChangedFor(nameof(NewQueryCommand))]
@@ -60,8 +61,11 @@ public partial class MainViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(RestoreCommand))]
     [NotifyCanExecuteChangedFor(nameof(DeleteDatabaseCommand))]
     [NotifyCanExecuteChangedFor(nameof(CreateDatabaseCommand))]
+    [NotifyPropertyChangedFor(nameof(HasSelectedConnection))]
+    [NotifyPropertyChangedFor(nameof(CanConnect))]
+    [NotifyPropertyChangedFor(nameof(CanDisconnect))]
+    [NotifyPropertyChangedFor(nameof(IsTableSelected))]
     [NotifyPropertyChangedFor(nameof(IsDatabaseSelected))]
-    [NotifyPropertyChangedFor(nameof(IsConnectionSelected))]
     [NotifyPropertyChangedFor(nameof(CanCreateDatabase))]
     public partial TreeNodeViewModel? SelectedNode { get; set; }
 
@@ -200,6 +204,9 @@ public partial class MainViewModel : ViewModelBase
         tab.RefreshCommand.Execute(null);
     }
 
+    /// <summary>True when the selected tree node is a table or view, whose rows can be shown.</summary>
+    public bool IsTableSelected => CanOpenTableData(null);
+
     private bool CanOpenTableData(TreeNodeViewModel? node) => (node ?? SelectedNode) is ObjectNodeViewModel { HasRows: true };
 
     private void AddTab(TabViewModel tab)
@@ -259,10 +266,14 @@ public partial class MainViewModel : ViewModelBase
 
     private ConnectionNodeViewModel? SelectedConnection => SelectedNode as ConnectionNodeViewModel;
 
-    private bool HasSelectedConnection => SelectedConnection is not null;
+    /// <summary>True when the selected tree node is a connection itself, not something under it.</summary>
+    public bool HasSelectedConnection => SelectedConnection is not null;
 
-    /// <summary>True when the selected tree node is a connection itself, not one of its children.</summary>
-    public bool IsConnectionSelected => HasSelectedConnection;
+    /// <summary>True when the selected connection is not connected: the tree's menu then offers Connect.</summary>
+    public bool CanConnect => SelectedConnection is { IsConnected: false };
+
+    /// <summary>True when the selected connection is connected: the tree's menu then offers Disconnect.</summary>
+    public bool CanDisconnect => SelectedConnection is { IsConnected: true };
 
     private bool HasSelectedNode => SelectedNode is not null;
 
@@ -325,6 +336,19 @@ public partial class MainViewModel : ViewModelBase
         _manager.Delete(node.Profile);
         Connections.Remove(node);
         StatusText = $"Deleted connection {node.Profile.Name}.";
+    }
+
+    /// <summary>Connects the selected connection and shows what is in it, as expanding it does.</summary>
+    [RelayCommand(CanExecute = nameof(HasSelectedConnection))]
+    private Task ConnectAsync()
+    {
+        if (SelectedConnection is not { } node)
+        {
+            return Task.CompletedTask;
+        }
+        node.IsExpanded = true;
+        // Also when it was expanded already, which is how a failed attempt leaves it.
+        return node.EnsureLoadedAsync();
     }
 
     private bool CanMoveConnectionUp => SelectedConnection is { } node && Connections.IndexOf(node) > 0;
@@ -504,6 +528,17 @@ public partial class MainViewModel : ViewModelBase
         StatusText = $"Deleted the database {name}.";
     }
 
-    private ConnectionNodeViewModel CreateNode(ConnectionProfile profile) =>
-        new(profile, _manager, text => StatusText = text);
+    private ConnectionNodeViewModel CreateNode(ConnectionProfile profile)
+    {
+        var node = new ConnectionNodeViewModel(profile, _manager, text => StatusText = text);
+        node.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ConnectionNodeViewModel.IsConnected) && ReferenceEquals(node, SelectedNode))
+            {
+                OnPropertyChanged(nameof(CanConnect));
+                OnPropertyChanged(nameof(CanDisconnect));
+            }
+        };
+        return node;
+    }
 }

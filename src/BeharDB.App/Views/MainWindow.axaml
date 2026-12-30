@@ -178,16 +178,30 @@
                 <!-- Right-clicking a row selects it, so the commands act on the node under the pointer. -->
                 <TreeView.ContextMenu>
                     <ContextMenu>
+                        <MenuItem Header="Connect" Command="{Binding ConnectCommand}" IsVisible="{Binding CanConnect}" />
+                        <MenuItem Header="Disconnect" Command="{Binding DisconnectCommand}" IsVisible="{Binding CanDisconnect}"
+                                  InputGesture="{views:Shortcut Ctrl+Shift+D}" />
+                        <MenuItem Header="Edit connection…" Command="{Binding EditConnectionCommand}" IsVisible="{Binding HasSelectedConnection}"
+                                  InputGesture="F4" />
+                        <MenuItem Header="Delete connection…" Command="{Binding DeleteConnectionCommand}" IsVisible="{Binding HasSelectedConnection}" />
+                        <MenuItem Header="Move up" Command="{Binding MoveConnectionUpCommand}" InputGesture="Alt+Up"
+                                  IsVisible="{Binding HasSelectedConnection}" />
+                        <MenuItem Header="Move down" Command="{Binding MoveConnectionDownCommand}" InputGesture="Alt+Down"
+                                  IsVisible="{Binding HasSelectedConnection}" />
+                        <Separator IsVisible="{Binding HasSelectedConnection}" />
+                        <MenuItem Header="View data" Command="{Binding OpenTableDataCommand}" IsVisible="{Binding IsTableSelected}"
+                                  InputGesture="Enter" />
+                        <MenuItem Header="New query" Command="{Binding NewQueryCommand}" InputGesture="{views:Shortcut Ctrl+T}" />
+                        <MenuItem Header="Open SQL file…" Command="{Binding OpenSqlFileCommand}" InputGesture="{views:Shortcut Ctrl+O}" />
+                        <MenuItem Header="Refresh" Command="{Binding RefreshCommand}" InputGesture="{views:Shortcut Ctrl+R}" />
+                        <Separator />
                         <MenuItem Header="Backup…" Command="{Binding BackupCommand}" />
                         <MenuItem Header="Restore…" Command="{Binding RestoreCommand}" />
                         <Separator IsVisible="{Binding CanCreateDatabase}" />
                         <MenuItem Header="Create database…" Command="{Binding CreateDatabaseCommand}" IsVisible="{Binding CanCreateDatabase}" />
                         <MenuItem Header="Delete database…" Command="{Binding DeleteDatabaseCommand}" IsVisible="{Binding IsDatabaseSelected}" />
-                        <Separator IsVisible="{Binding IsConnectionSelected}" />
-                        <MenuItem Header="Move up" Command="{Binding MoveConnectionUpCommand}" InputGesture="Alt+Up"
-                                  IsVisible="{Binding IsConnectionSelected}" />
-                        <MenuItem Header="Move down" Command="{Binding MoveConnectionDownCommand}" InputGesture="Alt+Down"
-                                  IsVisible="{Binding IsConnectionSelected}" />
+                        <Separator />
+                        <MenuItem Header="New connection…" Command="{Binding NewConnectionCommand}" InputGesture="{views:Shortcut Ctrl+Shift+N}" />
                     </ContextMenu>
                 </TreeView.ContextMenu>
                 <!-- Only while the tree has focus: Delete must keep editing text elsewhere, and F5 there runs the query. -->
@@ -221,6 +235,8 @@
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <TextBlock Text="{Binding Badge}" Width="22" FontSize="11" FontWeight="SemiBold"
                                        Foreground="{DynamicResource BeharTextMutedBrush}" VerticalAlignment="Center" />
+                            <!-- Before the title, where a long name cannot push it out of view. -->
+                            <views:EnvironmentBadge Environment="{Binding ConnectionEnvironment}" />
                             <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
                         </StackPanel>
                     </TreeDataTemplate>
@@ -238,6 +254,7 @@
                 <TabControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:TabViewModel">
                         <StackPanel Orientation="Horizontal" Spacing="6">
+                            <views:EnvironmentBadge Environment="{Binding ConnectionEnvironment}" />
                             <TextBlock Text="{Binding Title}" FontSize="13" VerticalAlignment="Center" ToolTip.Tip="{Binding TitleTip}" />
                             <TextBlock Text="●" FontSize="9" VerticalAlignment="Center" IsVisible="{Binding HasUnsavedChanges}"
                                        Foreground="{DynamicResource BeharWarningBrush}" AutomationProperties.Name="Unsaved changes" />

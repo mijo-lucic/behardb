@@ -51,7 +51,7 @@ Build screens from the theme-aware tokens, not from the scales. They hold the ri
 
 - Do not set body text in `blossom-500` or `blossom-300` on light surfaces; use `accent`.
 - Do not fill a toolbar, sidebar or dialog with any blossom tone.
-- A production connection is marked with `danger` and the word "production", not with colour alone.
+- A connection's environment is a filled badge with its code in `surface-app`: LOCAL on `text-muted`, DEV on `success`, TEST on `info`, STAGE on `warning`, PROD on `danger`. Beside the connection name in a tab the badge has the full word, such as "Production". It is never colour alone.
 - Syntax highlighting: keywords `accent`, strings `success`, numbers `warning`, comments `text-muted`, functions `info`.
 
 ## Typography
