@@ -36,11 +36,11 @@ On a Mac the shortcuts use `Cmd` where this README says `Ctrl`, except `Ctrl+Spa
 
 ### Linux
 
-Download `BeharDB-linux.AppImage`, make it executable and run it:
+Download `BeharDB-linux-x64.AppImage`, make it executable and run it:
 
 ```shell
-chmod +x BeharDB-linux.AppImage
-./BeharDB-linux.AppImage
+chmod +x BeharDB-linux-x64.AppImage
+./BeharDB-linux-x64.AppImage
 ```
 
 It needs nothing else installed, apart from FUSE 2, which most desktops have. If it does not start on Ubuntu, install it with `sudo apt install libfuse2t64` (`libfuse2` before Ubuntu 24.04). To uninstall, delete the AppImage.
@@ -147,5 +147,5 @@ git tag v1.1.0
 git push origin v1.1.0
 ```
 
-The workflow runs the unit tests, builds the Windows installer, the Linux AppImage and the macOS packages with [Velopack](https://velopack.io), and publishes them as one GitHub release, each with a small delta update from the previous release. Each system has its own update channel: `win`, `linux`, `osx-arm64` and `osx-x64`. Installed copies of BeharDB find the release within four hours, or right away with **Check for updates**. Use a higher version for each release: BeharDB offers only versions newer than the one it runs.
+The workflow runs the unit tests, builds the Windows installer, the Linux AppImage and the macOS packages with [Velopack](https://velopack.io), and publishes them as one GitHub release, each with a small delta update from the previous release. Each system has its own update channel: `win`, `linux-x64`, `osx-arm64` and `osx-x64`. Installed copies of BeharDB find the release within four hours, or right away with **Check for updates**. Use a higher version for each release: BeharDB offers only versions newer than the one it runs.
 

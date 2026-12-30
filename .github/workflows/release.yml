@@ -2,8 +2,10 @@ name: Release
 
 # Pushing a tag such as v1.1.0 builds BeharDB for Windows, Linux and macOS and publishes it as one GitHub release.
 # The Windows job creates the release; the others add their packages to it, one after another.
+# A failed Linux or macOS job leaves the Windows release in place.
 # Installed copies of BeharDB look for new releases here and offer to update. Each system has its own
-# Velopack channel: win (as before), linux, osx-arm64 and osx-x64.
+# Velopack channel: win (as before), linux-x64, osx-arm64 and osx-x64. Except for win, the channel is part of
+# the file names, so the packages of two channels never share a name.
 on:
   push:
     tags: ['v*']
@@ -79,7 +81,7 @@ jobs:
     timeout-minutes: 30
     env:
       VPK_VERSION: 1.2.161
-      CHANNEL: linux
+      CHANNEL: linux-x64
     steps:
       - uses: actions/checkout@v7
         with:
@@ -98,8 +100,11 @@ jobs:
             -p:Version="$VERSION" -p:DebugType=None -o publish
           rm -f publish/*.pdb publish/*.dbg
 
-      - name: Install vpk
-        run: dotnet tool install -g vpk --version "$VPK_VERSION"
+      - name: Install vpk, and mksquashfs that it builds the AppImage with
+        run: |
+          dotnet tool install -g vpk --version "$VPK_VERSION"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq squashfs-tools
 
       - name: Download the previous release, for a small delta update
         continue-on-error: true
@@ -118,8 +123,11 @@ jobs:
 
   macos:
     name: macOS package (${{ matrix.rid }})
-    needs: linux
-    runs-on: macos-15
+    # After the Linux job, so that two jobs never add files at once, but also when that job failed.
+    needs: [windows, linux]
+    if: ${{ !cancelled() && needs.windows.result == 'success' }}
+    # The Intel Mac builds for Apple silicon too. GitHub has too few Apple silicon runners: jobs there were cancelled unstarted.
+    runs-on: macos-15-intel
     timeout-minutes: 30
     strategy:
       # One at a time, so that two jobs never add files to the release at once.
