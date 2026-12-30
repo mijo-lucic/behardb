@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Specialized;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
@@ -40,6 +41,18 @@ public partial class MainWindow : Window
         }
     }
 
+    private MainViewModel? _connectionsOf;
+
+    // A moved connection gets a new row, and the tree loses focus with the old one. Focus the new row,
+    // so that the next Alt+Up moves the connection on.
+    private void OnConnectionsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (e.Action == NotifyCollectionChangedAction.Move && e.NewItems?[0] is { } moved)
+        {
+            Dispatcher.UIThread.Post(() => (Tree.ContainerFromItem(moved) as TreeViewItem)?.Focus(), DispatcherPriority.Loaded);
+        }
+    }
+
     // Window key bindings run before the editor can dismiss its completion popup.
     // Give focused controls first use of Escape and stop the tab only if it bubbles up.
     protected override void OnKeyDown(KeyEventArgs e)
@@ -69,6 +82,16 @@ public partial class MainWindow : Window
             vm.FocusSelectedTab = FocusSelectedTab;
             vm.PickSqlFile = PickSqlFileAsync;
             vm.PickSaveSqlFile = PickSaveSqlFileAsync;
+        }
+
+        if (_connectionsOf is not null)
+        {
+            _connectionsOf.Connections.CollectionChanged -= OnConnectionsChanged;
+        }
+        _connectionsOf = DataContext as MainViewModel;
+        if (_connectionsOf is not null)
+        {
+            _connectionsOf.Connections.CollectionChanged += OnConnectionsChanged;
         }
     }
 

@@ -104,6 +104,12 @@ public sealed class FakeDatabaseProvider(string id = "fake") : IDatabaseProvider
 
     public string? FindToolsDirectory() => @"C:\fake\bin";
 
+    /// <summary>The schemas a backup can hold. None by default, as for an engine without schemas.</summary>
+    public List<BackupSchema> BackupSchemas { get; } = [];
+
+    public Task<IReadOnlyList<BackupSchema>> ListSchemasAsync(ConnectionProfile profile, CancellationToken ct = default) =>
+        FailWith is not null ? Task.FromException<IReadOnlyList<BackupSchema>>(FailWith) : Task.FromResult<IReadOnlyList<BackupSchema>>([.. BackupSchemas]);
+
     /// <summary>Writes a small file at the requested path, or throws <see cref="FailWith"/>.</summary>
     public async Task BackupAsync(ConnectionProfile profile, BackupRequest request, IProgress<string>? progress = null, CancellationToken ct = default)
     {

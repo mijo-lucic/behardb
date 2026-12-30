@@ -87,4 +87,27 @@ public sealed class ConnectionStorageTests : IDisposable
         Assert.Empty(manager.GetProfiles());
         Assert.Empty(secrets.Values);
     }
+
+    [Fact]
+    public void Connections_keep_the_order_given_and_those_never_moved_stand_by_name()
+    {
+        static ConnectionProfile Profile(string name) => new() { Name = name, ProviderId = "fake" };
+        var store = new InMemoryProfileStore();
+        store.Save([Profile("b"), Profile("A")]); // as an older BeharDB wrote them, without positions
+        var manager = new ConnectionManager(new ProviderRegistry([]), store, new InMemorySecretStore());
+        string[] Names() => manager.GetProfiles().Select(p => p.Name).ToArray();
+
+        Assert.Equal(["A", "b"], Names());
+
+        manager.Save(Profile("new"));
+        Assert.Equal(["A", "b", "new"], Names());
+
+        var all = manager.GetProfiles();
+        manager.SaveOrder([all[2].Id, all[0].Id, all[1].Id]);
+        Assert.Equal(["new", "A", "b"], Names());
+
+        // Editing a connection, which builds its profile anew, keeps its place.
+        manager.Save(manager.GetProfiles()[0] with { Name = "renamed", Position = 0 });
+        Assert.Equal(["renamed", "A", "b"], Names());
+    }
 }

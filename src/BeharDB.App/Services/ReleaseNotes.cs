@@ -23,6 +23,12 @@ public static class ReleaseNotes
     [
         new(null,
         [
+            "Choose the schemas to back up. Schemas you have no access to start unchecked, so the backup does not fail on them.",
+            "The name of a backup file holds the connection, as in dump-micromap-STG-….",
+            "Put the connections in your own order: right-click one and choose Move up or Move down, or press Alt+Up or Alt+Down.",
+        ]),
+        new("1.3.0",
+        [
             "Open a .sql file with Ctrl+O and save it with Ctrl+S. BeharDB asks before you close a file with unsaved changes.",
             "Selected text in the SQL editor is easy to read in every colour scheme.",
             "Tables are easier to read: compact rows, a calmer selection and numbers aligned to the right.",

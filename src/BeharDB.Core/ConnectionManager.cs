@@ -22,22 +22,27 @@ public sealed class ConnectionManager
     public ProviderRegistry Providers { get; }
 
     /// <summary>Saved profiles, without passwords.</summary>
-    public IReadOnlyList<ConnectionProfile> GetProfiles() => _profiles.Load();
+    /// <summary>The profiles in the order the user gave them: by position, then by name.</summary>
+    public IReadOnlyList<ConnectionProfile> GetProfiles() =>
+        _profiles.Load().OrderBy(p => p.Position).ThenBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
 
     public string? GetPassword(ConnectionProfile profile) => _secrets.Get(SecretKey(profile));
 
-    /// <summary>Adds or replaces a profile. An empty password removes the stored one.</summary>
+    /// <summary>
+    /// Adds or replaces a profile. An empty password removes the stored one. A profile keeps its place
+    /// in the list, and a new one goes last; only <see cref="SaveOrder"/> moves them.
+    /// </summary>
     public void Save(ConnectionProfile profile)
     {
         var all = _profiles.Load().ToList();
         int index = all.FindIndex(p => p.Id == profile.Id);
         if (index >= 0)
         {
-            all[index] = profile;
+            all[index] = profile with { Position = all[index].Position };
         }
         else
         {
-            all.Add(profile);
+            all.Add(profile with { Position = all.Count == 0 ? 0 : all.Max(p => p.Position) + 1 });
         }
         _profiles.Save(all);
 
@@ -49,6 +54,13 @@ public sealed class ConnectionManager
         {
             _secrets.Set(SecretKey(profile), profile.Password);
         }
+    }
+
+    /// <summary>Puts the profiles in this order, first to last. Profiles not named keep their place.</summary>
+    public void SaveOrder(IReadOnlyList<Guid> ids)
+    {
+        var order = ids.ToList();
+        _profiles.Save(_profiles.Load().Select(p => order.IndexOf(p.Id) is var i and >= 0 ? p with { Position = i + 1 } : p));
     }
 
     public void Delete(ConnectionProfile profile)
@@ -72,6 +84,10 @@ public sealed class ConnectionManager
     /// <summary>Backs up a saved profile's database, using its stored password.</summary>
     public Task BackupAsync(ConnectionProfile profile, BackupRequest request, IProgress<string>? progress = null, CancellationToken ct = default) =>
         RequireBackup(profile).BackupAsync(profile with { Password = GetPassword(profile) }, request, progress, ct);
+
+    /// <summary>The schemas a backup of a saved profile's database can hold, using its stored password.</summary>
+    public Task<IReadOnlyList<BackupSchema>> ListBackupSchemasAsync(ConnectionProfile profile, CancellationToken ct = default) =>
+        RequireBackup(profile).ListSchemasAsync(profile with { Password = GetPassword(profile) }, ct);
 
     /// <summary>Restores into a database on a saved profile's server, using its stored password.</summary>
     public Task<RestoreResult> RestoreAsync(ConnectionProfile profile, RestoreRequest request, IProgress<string>? progress = null, CancellationToken ct = default) =>

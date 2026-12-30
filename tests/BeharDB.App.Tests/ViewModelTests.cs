@@ -32,16 +32,45 @@ public class ViewModelTests
     // ---- object tree ----
 
     [Fact]
-    public void Saved_connections_are_listed_but_not_connected_at_startup()
+    public void Saved_connections_are_listed_in_their_order_but_not_connected_at_startup()
     {
         SaveProfile("b");
         SaveProfile("A");
 
         var main = new MainViewModel(_manager);
 
-        Assert.Equal(["A", "b"], main.Connections.Select(c => c.Title));
+        Assert.Equal(["b", "A"], main.Connections.Select(c => c.Title));
         Assert.Equal(0, _provider.OpenCount);
         Assert.Equal("Loading…", Assert.Single(main.Connections[0].Children).Title);
+    }
+
+    [Fact]
+    public async Task A_connection_moves_up_and_down_and_keeps_its_place_after_a_restart()
+    {
+        SaveProfile("STG");
+        SaveProfile("PROD");
+        SaveProfile("added later");
+        var main = new MainViewModel(_manager);
+        var later = main.Connections[2];
+
+        main.SelectedNode = later;
+        Assert.False(main.MoveConnectionDownCommand.CanExecute(null));
+        main.MoveConnectionUpCommand.Execute(null);
+        main.MoveConnectionUpCommand.Execute(null);
+
+        Assert.Equal(["added later", "STG", "PROD"], main.Connections.Select(c => c.Title));
+        Assert.Same(later, main.SelectedNode);
+        Assert.False(main.MoveConnectionUpCommand.CanExecute(null));
+        Assert.True(main.MoveConnectionDownCommand.CanExecute(null));
+        Assert.Equal(["added later", "STG", "PROD"], new MainViewModel(_manager).Connections.Select(c => c.Title));
+
+        // Only a connection moves, not a schema under it.
+        var connection = (ConnectionNodeViewModel)main.Connections[1];
+        connection.IsExpanded = true;
+        await connection.EnsureLoadedAsync();
+        main.SelectedNode = connection.Children[0];
+        Assert.False(main.IsConnectionSelected);
+        Assert.False(main.MoveConnectionUpCommand.CanExecute(null));
     }
 
     [Fact]

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -121,6 +122,26 @@ public abstract partial class ToolDialogViewModel : ViewModelBase
 
 public sealed record BackupFormatOption(BackupFormat Format, string Label);
 
+/// <summary>A schema in the backup dialog's list. A schema the user may not use starts unchecked.</summary>
+public sealed partial class BackupSchemaOption : ObservableObject
+{
+    public BackupSchemaOption(BackupSchema schema)
+    {
+        Name = schema.Name;
+        CanRead = schema.CanRead;
+        IsSelected = schema.CanRead;
+    }
+
+    public string Name { get; }
+
+    public bool CanRead { get; }
+
+    public string Label => CanRead ? Name : $"{Name} (no access)";
+
+    [ObservableProperty]
+    public partial bool IsSelected { get; set; }
+}
+
 /// <summary>Backs up the database of one connection to a file the user names.</summary>
 public sealed partial class BackupDialogViewModel : ToolDialogViewModel
 {
@@ -138,6 +159,65 @@ public sealed partial class BackupDialogViewModel : ToolDialogViewModel
         SelectedFormat = Formats[0];
         Folder = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         FileName = DefaultFileName(profile, now ?? DateTime.Now) + Extension(SelectedFormat.Format);
+        SchemasText = "";
+    }
+
+    /// <summary>The schemas to choose from; empty until read, and for an engine without schemas.</summary>
+    public ObservableCollection<BackupSchemaOption> Schemas { get; } = [];
+
+    public bool HasSchemas => Schemas.Count > 0;
+
+    /// <summary>Whether the schema row has anything to show: the list, or a line about it.</summary>
+    public bool ShowsSchemas => HasSchemas || SchemasText.Length > 0;
+
+    partial void OnSchemasTextChanged(string value) => OnPropertyChanged(nameof(ShowsSchemas));
+
+    /// <summary>A line under the schemas: that they are being read, or why some are unchecked.</summary>
+    [ObservableProperty]
+    public partial string SchemasText { get; set; }
+
+    /// <summary>Reads the schemas of the database. Without them the whole database is backed up.</summary>
+    public async Task LoadSchemasAsync()
+    {
+        if (_backup is null)
+        {
+            return;
+        }
+        SchemasText = "Reading the schemas…";
+        try
+        {
+            foreach (var schema in await Manager.ListBackupSchemasAsync(Profile))
+            {
+                Schemas.Add(new BackupSchemaOption(schema));
+            }
+            SchemasText = Schemas.Any(s => !s.CanRead)
+                ? "Schemas you have no access to are left out, since the backup would fail on them."
+                : "";
+        }
+        catch (Exception ex)
+        {
+            SchemasText = $"Could not read the schemas, so the whole database is backed up. {ex.Message}";
+        }
+        OnPropertyChanged(nameof(HasSchemas));
+        OnPropertyChanged(nameof(ShowsSchemas));
+    }
+
+    [RelayCommand]
+    private void SelectAllSchemas()
+    {
+        foreach (var schema in Schemas)
+        {
+            schema.IsSelected = true;
+        }
+    }
+
+    [RelayCommand]
+    private void SelectNoSchemas()
+    {
+        foreach (var schema in Schemas)
+        {
+            schema.IsSelected = false;
+        }
     }
 
     public IReadOnlyList<BackupFormatOption> Formats { get; }
@@ -157,14 +237,26 @@ public sealed partial class BackupDialogViewModel : ToolDialogViewModel
     /// <summary>Set by the view: lets the user pick a folder, or returns null.</summary>
     public Func<Task<string?>>? PickFolder { get; set; }
 
-    /// <summary>"dump-{database}-{yyyyMMddHHmm}", without characters a file name cannot hold.</summary>
+    /// <summary>
+    /// "dump-{database}-{connection}-{yyyyMMddHHmm}", without characters a file name cannot hold. The name of
+    /// the connection tells backups of one database on several servers apart: "MicroMap STG" adds "STG", since
+    /// its words that the database's name already holds are left out.
+    /// </summary>
     public static string DefaultFileName(ConnectionProfile profile, DateTime now)
     {
         string database = profile.Database ?? "postgres";
+        var databaseWords = Words(database);
+        string connection = string.Join('-', Words(profile.Name).Where(w => !databaseWords.Contains(w, StringComparer.OrdinalIgnoreCase)));
+
+        string name = connection.Length == 0 ? $"dump-{database}-{now:yyyyMMddHHmm}" : $"dump-{database}-{connection}-{now:yyyyMMddHHmm}";
         var invalid = Path.GetInvalidFileNameChars();
-        string safe = new(database.Select(c => invalid.Contains(c) ? '_' : c).ToArray());
-        return $"dump-{safe}-{now:yyyyMMddHHmm}";
+        return new string(name.Select(c => invalid.Contains(c) ? '_' : c).ToArray());
     }
+
+    private static string[] Words(string text) => NonWord().Split(text).Where(w => w.Length > 0).ToArray();
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"[^\p{L}\p{N}]+")]
+    private static partial System.Text.RegularExpressions.Regex NonWord();
 
     private string Extension(BackupFormat format) => _backup?.FileExtension(format) ?? "";
 
@@ -240,10 +332,23 @@ public sealed partial class BackupDialogViewModel : ToolDialogViewModel
             return;
         }
 
+        // Every schema checked is the whole database, with what lies outside schemas, such as extensions.
+        List<string>? schemas = null;
+        if (Schemas.Any(s => !s.IsSelected))
+        {
+            schemas = Schemas.Where(s => s.IsSelected).Select(s => s.Name).ToList();
+            if (schemas.Count == 0)
+            {
+                Report("Choose at least one schema to back up.", isError: true);
+                return;
+            }
+        }
+
         var request = new BackupRequest(path, SelectedFormat.Format)
         {
             SkipOwnership = SkipOwnership,
             ToolsDirectory = Tools,
+            Schemas = schemas,
         };
         if (await RunAsync($"Backing up {Profile.Database ?? "postgres"}…", (progress, ct) => Manager.BackupAsync(Profile, request, progress, ct)))
         {

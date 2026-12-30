@@ -784,6 +784,25 @@ public class ShortcutTests
     });
 
     [Fact]
+    public Task Alt_and_the_arrows_move_the_connection_in_the_tree() => InWindow(() =>
+    {
+        _manager.Save(new ConnectionProfile { Name = "added later", ProviderId = "fake" });
+        _main.Connections.Add(new MainViewModel(_manager).Connections[1]);
+        _main.SelectedNode = _main.Connections[1];
+        Dispatcher.UIThread.RunJobs();
+        _window.GetVisualDescendants().OfType<TreeViewItem>().Last().Focus();
+        Dispatcher.UIThread.RunJobs();
+
+        Press(PhysicalKey.ArrowUp, RawInputModifiers.Alt);
+        Assert.Equal(["added later", "dev"], _main.Connections.Select(c => c.Title));
+        Assert.Equal("added later", _main.SelectedNode?.Title);
+
+        Press(PhysicalKey.ArrowDown, RawInputModifiers.Alt);
+        Assert.Equal(["dev", "added later"], _main.Connections.Select(c => c.Title));
+        return Task.CompletedTask;
+    });
+
+    [Fact]
     public Task Delete_key_asks_to_delete_the_connection_only_from_the_tree() => InWindow(() =>
     {
         int asked = 0;
@@ -856,6 +875,7 @@ public class ShortcutTests
             Assert.True(Shortcuts.IsInsert(Key.I, KeyModifiers.Meta));
             Assert.Equal("Cmd+I, in the rows", Shortcuts.ForDisplay("Insert, in the rows"));
             Assert.Contains(HelpDialog.Shortcuts, s => s is { Action: "Delete connection", Keys: "Cmd+Delete (in the tree)" });
+            Assert.Contains(HelpDialog.Shortcuts, s => s.Keys == "Option+Up or Option+Down (in the tree)");
 
             Assert.Equal(KeyModifiers.Control, Shortcuts.Gesture("Ctrl+Space").KeyModifiers);
             Assert.Equal("Cmd+T, then F5 to run", Shortcuts.ForDisplay("Ctrl+T, then F5 to run"));

@@ -27,10 +27,72 @@ public sealed class BackupDialogTests : IDisposable
     {
         var dialog = new BackupDialogViewModel(_manager, _profile, new DateTime(2026, 12, 29, 11, 39, 0));
 
-        Assert.Equal("dump-micromap-202612291139.sql", dialog.FileName);
+        Assert.Equal("dump-micromap-prod-202612291139.sql", dialog.FileName);
         Assert.Equal(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), dialog.Folder);
         Assert.Equal(@"C:\fake\bin", dialog.ToolsDirectory);
         Assert.False(dialog.IsError);
+    }
+
+    [Theory]
+    [InlineData("MicroMap STG", "micromap", "dump-micromap-STG-202612291139")]
+    [InlineData("MicroMap DEMO DE", "micromap", "dump-micromap-DEMO-DE-202612291139")]
+    [InlineData("micromap", "micromap", "dump-micromap-202612291139")]
+    [InlineData("MicroMap DEV", "micromap_dev", "dump-micromap_dev-202612291139")]
+    [InlineData("Local", null, "dump-postgres-Local-202612291139")]
+    [InlineData("Shop (dev)", "shop", "dump-shop-dev-202612291139")]
+    [InlineData("a/b c", "my/shop", "dump-my_shop-a-b-c-202612291139")]
+    public void File_name_tells_the_connection_without_repeating_the_database(string connection, string? database, string expected)
+    {
+        var profile = new ConnectionProfile { Name = connection, ProviderId = "fake", Database = database };
+
+        Assert.Equal(expected, BackupDialogViewModel.DefaultFileName(profile, new DateTime(2026, 12, 29, 11, 39, 0)));
+    }
+
+    [Fact]
+    public async Task Schemas_without_access_start_unchecked_and_only_the_checked_ones_are_backed_up()
+    {
+        _provider.BackupSchemas.AddRange([new("micromap", true), new("micromap_migration", false), new("public", true)]);
+        var dialog = new BackupDialogViewModel(_manager, _profile) { Folder = _folder, FileName = "b.sql" };
+
+        await dialog.LoadSchemasAsync();
+
+        Assert.Equal(["micromap", "micromap_migration (no access)", "public"], dialog.Schemas.Select(s => s.Label));
+        Assert.Equal([true, false, true], dialog.Schemas.Select(s => s.IsSelected));
+        Assert.Contains("no access", dialog.SchemasText);
+
+        await dialog.BackupCommand.ExecuteAsync(null);
+        Assert.Equal(["micromap", "public"], Assert.Single(_provider.Backups).Request.Schemas);
+    }
+
+    [Fact]
+    public async Task Every_schema_checked_backs_up_the_whole_database_and_none_is_refused()
+    {
+        _provider.BackupSchemas.AddRange([new("app", true), new("public", true)]);
+        var dialog = new BackupDialogViewModel(_manager, _profile) { Folder = _folder, FileName = "b.sql" };
+        await dialog.LoadSchemasAsync();
+
+        dialog.SelectNoSchemasCommand.Execute(null);
+        await dialog.BackupCommand.ExecuteAsync(null);
+        Assert.Empty(_provider.Backups);
+        Assert.True(dialog.IsError);
+        Assert.Contains("at least one schema", dialog.StatusText);
+
+        dialog.SelectAllSchemasCommand.Execute(null);
+        await dialog.BackupCommand.ExecuteAsync(null);
+        Assert.Null(Assert.Single(_provider.Backups).Request.Schemas);
+    }
+
+    [Fact]
+    public async Task Schemas_that_cannot_be_read_leave_the_whole_database_to_back_up()
+    {
+        _provider.FailWith = new InvalidOperationException("no route to host");
+        var dialog = new BackupDialogViewModel(_manager, _profile);
+
+        await dialog.LoadSchemasAsync();
+
+        Assert.False(dialog.HasSchemas);
+        Assert.True(dialog.ShowsSchemas);
+        Assert.Contains("whole database", dialog.SchemasText);
     }
 
     [Fact]

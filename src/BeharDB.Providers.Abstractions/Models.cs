@@ -30,6 +30,12 @@ public sealed record ConnectionProfile
     /// <summary>List every database of the server under the connection, not only <see cref="Database"/>.</summary>
     public bool ShowAllDatabases { get; init; }
 
+    /// <summary>
+    /// Where the connection stands in the list, first to last. Connections that were never moved
+    /// share 0 and stand in name order before the others.
+    /// </summary>
+    public int Position { get; init; }
+
     /// <summary>Engine-specific settings such as SSL mode.</summary>
     public IReadOnlyDictionary<string, string> Options { get; init; } = new Dictionary<string, string>();
 }
