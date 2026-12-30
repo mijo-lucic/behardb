@@ -48,6 +48,21 @@ public sealed class BackupDialogTests : IDisposable
         Assert.Equal(expected, BackupDialogViewModel.DefaultFileName(profile, new DateTime(2026, 12, 29, 11, 39, 0)));
     }
 
+    [Theory]
+    [InlineData("Shop", "production", "dump-shop-PROD-202612291139")] // the name tells nothing more than the database
+    [InlineData("Client A", "staging", "dump-shop-STAGE-202612291139")] // nor which environment
+    [InlineData("Shop STG", "staging", "dump-shop-STG-202612291139")] // the name says it: not both
+    [InlineData("Shop prod", "production", "dump-shop-prod-202612291139")]
+    [InlineData("Shop Live EU", "production", "dump-shop-Live-EU-202612291139")]
+    [InlineData("Client A", null, "dump-shop-Client-A-202612291139")] // no environment marked
+    [InlineData("Client A", "unknown", "dump-shop-Client-A-202612291139")] // one from a newer version
+    public void File_name_takes_the_environment_when_the_connection_name_does_not_tell_it(string connection, string? environment, string expected)
+    {
+        var profile = new ConnectionProfile { Name = connection, ProviderId = "fake", Database = "shop", Environment = environment };
+
+        Assert.Equal(expected, BackupDialogViewModel.DefaultFileName(profile, new DateTime(2026, 12, 29, 11, 39, 0)));
+    }
+
     [Fact]
     public async Task Schemas_without_access_start_unchecked_and_only_the_checked_ones_are_backed_up()
     {
