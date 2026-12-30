@@ -75,6 +75,12 @@ public partial class TableDataTabView : UserControl, ITabView
             return;
         }
 
+        if (e.Key == Key.G && e.KeyModifiers == Shortcuts.Command)
+        {
+            e.Handled = ResultSet.FollowCurrentLink();
+            return;
+        }
+
         ICommand? command = (e.Key, e.KeyModifiers) switch
         {
             var (key, modifiers) when Shortcuts.IsDelete(key, modifiers) && !ResultSet.IsEditingCell => vm.DeleteRowsCommand,

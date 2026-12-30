@@ -22,6 +22,8 @@ public sealed partial class TableDataTabViewModel : TabViewModel
 
     private IReadOnlyList<string>? _primaryKey;
     private IReadOnlyList<TableColumn> _columns = [];
+    private IReadOnlyList<ForeignKey> _foreignKeys = [];
+    private readonly string? _linkFilter;
     private bool _isSaving;
     private CancellationTokenSource _cancel = new();
     private long _offset;
@@ -38,19 +40,34 @@ public sealed partial class TableDataTabViewModel : TabViewModel
     /// <summary>Where the rows come from: the table, or SQL typed by the user. Filter and sort apply on top of either.</summary>
     private sealed record RowSource(string? Sql, string? Filter, SortColumn? Sort);
 
-    public TableDataTabViewModel(DbObjectNode table, ConnectionProfile profile, ConnectionManager manager)
+    /// <param name="linkFilter">The condition that finds the row of a foreign key that was followed, or null for all rows.</param>
+    public TableDataTabViewModel(DbObjectNode table, ConnectionProfile profile, ConnectionManager manager, string? linkFilter = null)
         : base(table.Name, profile, manager)
     {
         Table = table;
+        _linkFilter = linkFilter;
+        _shown = _table = new RowSource(null, linkFilter, null);
         ErrorText = "";
-        FilterText = "";
+        FilterText = linkFilter ?? "";
         ChangesText = "";
         SqlText = "";
     }
 
     public DbObjectNode Table { get; }
 
-    public string FullName => Table.Schema is null ? Table.Name : $"{Table.Schema}.{Table.Name}";
+    public string FullName => TableLinks.FullName(Table);
+
+    /// <summary>The filter tells apart the tabs of one table, which all have its name.</summary>
+    public override string? TitleTip => _shown.Filter is null ? null : $"{FullName} where {_shown.Filter}";
+
+    /// <summary>Set by the main window: shows the row that a foreign key refers to.</summary>
+    public Action<TableLink>? OpenLink { get; set; }
+
+    /// <summary>True when the rows are those of the table that match exactly this condition.</summary>
+    public bool ShowsFilter(string filter) => _shown.Sql is null && _shown.Filter == filter;
+
+    /// <summary>True while the tab shows only the row of the foreign key that opened it, so it does not stand for the whole table.</summary>
+    public bool ShowsLink => _linkFilter is not null && ShowsFilter(_linkFilter);
 
     /// <summary>The page on screen; null until the first page has loaded.</summary>
     [ObservableProperty]
@@ -525,6 +542,7 @@ public sealed partial class TableDataTabViewModel : TabViewModel
             {
                 var key = await session.Metadata.GetPrimaryKeyAsync(Table, ct);
                 _columns = Table.Kind == DbObjectKind.Table && key.Count > 0 ? await session.Metadata.GetColumnsAsync(Table, ct) : [];
+                _foreignKeys = Table.Kind == DbObjectKind.Table ? await session.Metadata.GetForeignKeysAsync(Table, ct) : [];
                 _primaryKey = key;
             }
             ct.ThrowIfCancellationRequested();
@@ -594,6 +612,7 @@ public sealed partial class TableDataTabViewModel : TabViewModel
             }
         }
         ResetSqlCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(TitleTip));
     }
 
     /// <summary>The key breaks ties, so that rows with equal values keep their place between pages.</summary>
@@ -611,17 +630,27 @@ public sealed partial class TableDataTabViewModel : TabViewModel
     {
         // The columns of typed SQL may hold anything, so they cannot be written back to the table.
         bool editable = !Profile.ReadOnly && _shown.Sql is null && Table.Kind == DbObjectKind.Table && TableEdits.CanTrack(page.Columns, _primaryKey!);
+        // For the same reason, a column of typed SQL need not be the one with the foreign key.
+        var links = _shown.Sql is null ? new TableLinks(dialect, page.Columns, _foreignKeys) : null;
         // Keep the same result while the columns match, so the grid keeps its column widths.
-        if (Data is { } data && data.Columns.SequenceEqual(page.Columns) && data.Edits is not null == editable)
+        if (Data is { } data && data.Columns.SequenceEqual(page.Columns) && data.Edits is not null == editable
+            && (data.Links?.Targets ?? []).SequenceEqual(links?.Targets ?? []))
         {
             data.CurrentCell = null;
             data.SelectedRows = [];
             data.Rows.Clear();
+            data.Links = links; // the cells of the new rows ask it
             data.AddRows(page.Rows, PageSize);
         }
         else
         {
-            data = new ResultSetViewModel(Title, page.Columns) { SortCommand = SortCommand, EditRefused = reason => StatusText = reason };
+            data = new ResultSetViewModel(Title, page.Columns)
+            {
+                SortCommand = SortCommand,
+                EditRefused = reason => StatusText = reason,
+                Links = links,
+                FollowLink = link => OpenLink?.Invoke(link),
+            };
             data.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName is nameof(ResultSetViewModel.SelectedRows) or nameof(ResultSetViewModel.CurrentCell))

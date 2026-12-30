@@ -4,9 +4,8 @@
              x:Class="BeharDB.App.Views.ResultSetView"
              x:DataType="vm:ResultSetViewModel">
 
-    <!-- Drawn in Themes/ResultGrid.axaml. -->
+    <!-- Drawn in Themes/ResultGrid.axaml. The columns and rows are set in code, in that order. -->
     <DataGrid Name="Grid" Classes="result"
-              ItemsSource="{Binding Rows}"
               AutoGenerateColumns="False"
               IsReadOnly="True"
               CanUserResizeColumns="True"

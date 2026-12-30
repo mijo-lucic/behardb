@@ -27,6 +27,12 @@ public sealed partial class ResultSetViewModel : ViewModelBase
     /// <summary>The unsaved changes to the rows, or null when they can only be viewed, as for a query.</summary>
     public TableEdits? Edits { get; set; }
 
+    /// <summary>What the foreign keys of the rows refer to, or null when the rows are not those of a table.</summary>
+    public TableLinks? Links { get; set; }
+
+    /// <summary>Called by the view when the user follows a foreign key.</summary>
+    public Action<TableLink>? FollowLink { get; init; }
+
     /// <summary>True while cells can be edited: the rows have <see cref="Edits"/> and edit mode is on.</summary>
     [ObservableProperty]
     public partial bool IsEditable { get; set; }

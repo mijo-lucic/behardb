@@ -73,6 +73,12 @@ public interface IMetadataReader
     /// this may use the session's own connection.
     /// </summary>
     Task<IReadOnlyList<TableColumn>> GetColumnsAsync(DbObjectNode table, CancellationToken ct = default);
+
+    /// <summary>
+    /// The foreign keys of a table: what its own columns refer to, not what refers to it. Like the
+    /// primary key, this may use the session's own connection.
+    /// </summary>
+    Task<IReadOnlyList<ForeignKey>> GetForeignKeysAsync(DbObjectNode table, CancellationToken ct = default);
 }
 
 public interface ISqlDialect
@@ -90,6 +96,10 @@ public interface ISqlDialect
     /// the order, but without the limits of the page. Typed back as the request's own query, it gives the same rows.
     /// </summary>
     string BuildTableQuery(TablePageRequest request);
+
+    /// <summary>A condition for <see cref="TablePageRequest.Filter"/>: all of the columns have these values.</summary>
+    /// <param name="values">At least one column, each with its value in the engine's input format.</param>
+    string BuildFilter(IReadOnlyList<(string Column, string Text)> values);
 
     /// <summary>
     /// A loaded value as text that the engine reads back as exactly the same value, or null when

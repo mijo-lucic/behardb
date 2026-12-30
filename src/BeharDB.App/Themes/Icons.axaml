@@ -42,6 +42,8 @@
   <StreamGeometry x:Key="IconDiscard">M5.5,2.5 L2.5,5.5 L5.5,8.5 M2.5,5.5 H9.5 A4,4 0 0 1 9.5,13.5 H5</StreamGeometry>
   <!-- Rows with a plus -->
   <StreamGeometry x:Key="IconAddRow">M14,7 V2.75 H2 V13.25 H7.5 M2,6.25 H14 M2,9.75 H7.5 M12,9.5 V14.5 M9.5,12 H14.5</StreamGeometry>
+  <!-- Arrow leaving a box -->
+  <StreamGeometry x:Key="IconFollowLink">M7,4 H3.5 V12.5 H12 V9 M9.5,3.5 H12.5 V6.5 M12.5,3.5 L7.5,8.5</StreamGeometry>
   <!-- Empty set -->
   <StreamGeometry x:Key="IconSetNull">M12.5,8 A4.5,4.5 0 1 1 3.5,8 A4.5,4.5 0 1 1 12.5,8 M3,13 L13,3</StreamGeometry>
   <StreamGeometry x:Key="IconClose">M4.75,4.75 L11.25,11.25 M11.25,4.75 L4.75,11.25</StreamGeometry>

@@ -126,6 +126,12 @@ public sealed record QueryFailed(string Message, string? SqlState, int? Position
 /// <param name="IsReadOnly">Only the server sets it: a generated column or a "generated always" identity.</param>
 public sealed record TableColumn(string Name, bool IsNullable, bool HasDefault, bool IsReadOnly);
 
+/// <summary>A reference from the columns of one table to a row of another, or of the same one.</summary>
+/// <param name="Columns">The columns that hold the reference.</param>
+/// <param name="Table">The table they refer to.</param>
+/// <param name="ReferencedColumns">The columns of <paramref name="Table"/>, in the order of <paramref name="Columns"/>.</param>
+public sealed record ForeignKey(IReadOnlyList<string> Columns, DbObjectNode Table, IReadOnlyList<string> ReferencedColumns);
+
 /// <summary>A value as it was loaded, which finds a row again and shows that it has not changed since.</summary>
 public sealed record LoadedValue(ColumnInfo Column, object? Value);
 

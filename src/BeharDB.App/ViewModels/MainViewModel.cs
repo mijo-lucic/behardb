@@ -190,16 +190,30 @@ public partial class MainViewModel : ViewModelBase
         }
 
         // Editing a connection replaces its profile, so a tab of the old settings does not match.
-        var open = Tabs.OfType<TableDataTabViewModel>()
-            .FirstOrDefault(t => Equals(t.Profile, profile) && t.Table == table.Node);
-        if (open is not null)
+        ShowTable(
+            t => Equals(t.Profile, profile) && t.Table == table.Node && !t.ShowsLink,
+            () => new TableDataTabViewModel(table.Node, profile, _manager));
+    }
+
+    /// <summary>
+    /// Shows the row that a foreign key refers to, in a tab of its own: the table may be open already with
+    /// another filter or unsaved changes. Following the same key again selects the tab it opened.
+    /// </summary>
+    private void OpenLinkedRow(ConnectionProfile profile, TableLink link) => ShowTable(
+        t => Equals(t.Profile, profile) && t.Table == link.Table && t.ShowsFilter(link.Filter),
+        () => new TableDataTabViewModel(link.Table, profile, _manager, link.Filter));
+
+    /// <summary>Selects the open tab that matches, or else adds a new one and loads its rows.</summary>
+    private void ShowTable(Func<TableDataTabViewModel, bool> matches, Func<TableDataTabViewModel> create)
+    {
+        if (Tabs.OfType<TableDataTabViewModel>().FirstOrDefault(matches) is { } open)
         {
             SelectedTab = open;
             FocusSelectedTab?.Invoke();
             return;
         }
 
-        var tab = new TableDataTabViewModel(table.Node, profile, _manager);
+        var tab = create();
         AddTab(tab);
         tab.RefreshCommand.Execute(null);
     }
@@ -216,6 +230,10 @@ public partial class MainViewModel : ViewModelBase
         if (tab is QueryTabViewModel query)
         {
             query.PickSaveFile = name => PickSaveSqlFile?.Invoke(name) ?? Task.FromResult<string?>(null);
+        }
+        if (tab is TableDataTabViewModel table)
+        {
+            table.OpenLink = link => OpenLinkedRow(table.Profile, link);
         }
         Tabs.Add(tab);
         SelectedTab = tab;

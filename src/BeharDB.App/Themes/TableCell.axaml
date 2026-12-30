@@ -1,10 +1,21 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:views="using:BeharDB.App.Views">
-    <!-- Cells of an editable table. The Border is a tint behind the text; later styles win. -->
+    <!-- Cells of a table. The Border is a tint behind the text; later styles win. -->
 
     <Style Selector="views|TableCell > TextBlock">
         <Setter Property="Margin" Value="12,0" />
+    </Style>
+    <!-- A foreign key column keeps room for its button in every row, so that numbers still line up. -->
+    <Style Selector="views|TableCell.link > TextBlock">
+        <Setter Property="Margin" Value="12,0,28,0" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="views|TableCell > Button.link">
+        <Setter Property="Margin" Value="0,0,5,0" />
+    </Style>
+    <Style Selector="views|TableCell > Button.link > Path.icon">
+        <Setter Property="Data" Value="{StaticResource IconFollowLink}" />
     </Style>
     <!-- Italic, so that NULL and DEFAULT cannot be taken for text. -->
     <Style Selector="views|TableCell.null > TextBlock">

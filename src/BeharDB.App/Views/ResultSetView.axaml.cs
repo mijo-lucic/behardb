@@ -44,7 +44,9 @@ public partial class ResultSetView : UserControl
         base.OnDataContextChanged(e);
         FinishCellEdit(); // of the result shown until now
 
-        // Columns are only known when a result arrives, so they are built here, not in XAML.
+        // Columns are only known when a result arrives, so they are built here, not in XAML. The old rows go first:
+        // they may have fewer values than the new columns, whose cells would then read past their end.
+        Grid.ItemsSource = null;
         Grid.Columns.Clear();
         if (_result is not null)
         {
@@ -63,17 +65,20 @@ public partial class ResultSetView : UserControl
         Grid.CanUserSortColumns = result.SortCommand is not null;
         Grid.IsReadOnly = !result.IsEditable;
 
+        bool hasLinks = result.Links?.Targets.Any(t => t is not null) == true;
         for (int i = 0; i < result.Columns.Count; i++)
         {
             var column = result.Columns[i];
             var binding = new Binding($"[{i}]") { Converter = CellConverter.Instance };
             int index = i;
-            // A text column cannot edit a value it reaches through an index, so editing needs a template.
-            DataGridColumn gridColumn = result.Edits is null
+            var link = CreateLink(result, i);
+            // A text column cannot edit a value it reaches through an index, so editing needs a template. A link does too,
+            // and then the other columns follow, so that all cells look the same.
+            DataGridColumn gridColumn = result.Edits is null && !hasLinks
                 ? new DataGridTextColumn { Binding = binding }
                 : new DataGridTemplateColumn
                 {
-                    CellTemplate = new FuncDataTemplate<ResultRow>((_, _) => new TableCell(index)),
+                    CellTemplate = new FuncDataTemplate<ResultRow>((_, _) => new TableCell(index, link)),
                     CellEditingTemplate = new FuncDataTemplate<ResultRow>((_, _) => CreateTextBox()),
                     ClipboardContentBinding = binding,
                 };
@@ -87,6 +92,7 @@ public partial class ResultSetView : UserControl
             Grid.Columns.Add(gridColumn);
         }
         ShowSortArrow();
+        Grid.ItemsSource = result.Rows;
         ReportSelection();
     }
 
@@ -94,6 +100,50 @@ public partial class ResultSetView : UserControl
     {
         FinishCellEdit(); // another tab was selected
         base.OnDetachedFromVisualTree(e);
+    }
+
+    // ---- foreign keys ----
+
+    private CellLink? CreateLink(ResultSetViewModel result, int column) => result.Links?.Targets[column] is not { } target
+        ? null
+        : new CellLink(
+            new ActionTip { Title = $"Go to {target}", Keys = "Ctrl+G", Details = "Opens the row that this value refers to, in a tab of its own." },
+            row => result.Links?.Find(row, column).Count > 0, // not a copy of the links: a refresh replaces them
+            (row, cell) => FollowLink(row, column, cell));
+
+    /// <summary>Goes to the row that the current cell refers to. Returns false when it refers to none.</summary>
+    public bool FollowCurrentLink() =>
+        Grid.SelectedItem is ResultRow row && Grid.CurrentColumn is { } column && FollowLink(row, Grid.Columns.IndexOf(column), Grid);
+
+    private bool FollowLink(ResultRow row, int column, Control placement)
+    {
+        if (_result is not { } result)
+        {
+            return false;
+        }
+        FinishCellEdit(); // the text of an open editor may be the key
+        var links = result.Links?.Find(row, column) ?? [];
+        if (links.Count == 0)
+        {
+            return false;
+        }
+
+        if (links.Count == 1)
+        {
+            result.FollowLink?.Invoke(links[0]);
+            return true;
+        }
+
+        var menu = new MenuFlyout();
+        foreach (var link in links)
+        {
+            // Not the text itself as header: a menu takes the underscore of a name for an access key.
+            var item = new MenuItem { Header = new TextBlock { Text = link.ToString() } };
+            item.Click += (_, _) => result.FollowLink?.Invoke(link);
+            menu.Items.Add(item);
+        }
+        menu.ShowAt(placement, showAtPointer: placement is not DataGrid);
+        return true;
     }
 
     // ---- editing ----
@@ -227,16 +277,18 @@ public partial class ResultSetView : UserControl
             string? arrow = _result?.Sort is { } sort && sort.Name == (string?)Grid.Columns[i].Header
                 ? (sort.Descending ? "▼" : "▲")
                 : null;
-            Grid.Columns[i].HeaderTemplate = HeaderTemplate(arrow, isNumber: _result is not null && IsNumber(_result.Columns[i]));
+            Grid.Columns[i].HeaderTemplate = HeaderTemplate(
+                arrow, isNumber: _result is not null && IsNumber(_result.Columns[i]), hasLink: _result?.Links?.Targets[i] is not null);
         }
     }
 
     // The arrow is in the template and not in the header text, which is copied to the clipboard with the cells.
-    private static FuncDataTemplate<string> HeaderTemplate(string? arrow, bool isNumber) => new((name, _) => new StackPanel
+    private static FuncDataTemplate<string> HeaderTemplate(string? arrow, bool isNumber, bool hasLink) => new((name, _) => new StackPanel
     {
         Orientation = Orientation.Horizontal,
         HorizontalAlignment = isNumber ? HorizontalAlignment.Right : HorizontalAlignment.Left,
         Spacing = 6,
+        Margin = new Thickness(0, 0, isNumber && hasLink ? 16 : 0, 0), // ends where the numbers end, before their links
         Children =
         {
             new TextBlock { Text = name },
