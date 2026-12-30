@@ -25,7 +25,11 @@ public abstract partial class TabViewModel : ViewModelBase, IAsyncDisposable
         StatusText = "";
     }
 
-    public string Title { get; }
+    [ObservableProperty]
+    public partial string Title { get; protected set; }
+
+    /// <summary>What the title is short for, or null when it says it all.</summary>
+    public virtual string? TitleTip => null;
 
     public ConnectionProfile Profile { get; }
 

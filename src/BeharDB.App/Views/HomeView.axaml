@@ -47,6 +47,8 @@
                     <Button Content="New connection" Classes.accent="{Binding !Connections.Count}" Command="{Binding NewConnectionCommand}" />
                     <Button Content="New query" Command="{Binding NewQueryCommand}" ToolTip.ShowOnDisabled="True"
                             ToolTip.Tip="Opens a SQL editor on the connection selected in the tree." />
+                    <Button Content="Open SQL file" Command="{Binding OpenSqlFileCommand}" ToolTip.ShowOnDisabled="True"
+                            ToolTip.Tip="Opens a script in an editor on the connection selected in the tree." />
                 </WrapPanel>
 
                 <Border Height="1" Background="{DynamicResource BeharBorderBrush}" />
@@ -83,7 +85,7 @@
                             <views:GuideStep Icon="{StaticResource IconViewData}" Title="Open a table" Keys="Enter or double-click"
                                              Details="Click a column header to sort. To see fewer rows, type a condition such as id &gt; 100 in the filter box." />
                             <views:GuideStep Icon="{StaticResource IconNewQuery}" Title="Write a query" Keys="Ctrl+T, then F5 to run"
-                                             Details="Select a connection first. F5 runs the whole script, or only the text you selected." />
+                                             Details="Select a connection first. F5 runs the whole script, or only the text you selected. Ctrl+O opens a .sql file and Ctrl+S saves one." />
                             <views:GuideStep Icon="{StaticResource IconEdit}" Title="Change rows" Keys="Ctrl+S to save"
                                              Details="Turn on Edit mode in a table that has a primary key. Nothing is written until you save." />
                             <views:GuideStep Icon="{StaticResource IconSave}" Title="Back up and restore"

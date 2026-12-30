@@ -1,9 +1,11 @@
 using System;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.IO;
 using System.Threading.Channels;
 using System.Threading.Tasks;
 using System.Windows.Input;
+using BeharDB.App.Services;
 using BeharDB.Core;
 using BeharDB.Providers.Abstractions;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -20,6 +22,16 @@ public sealed partial class QueryTabViewModel : TabViewModel
 
     private readonly SessionNodeViewModel? _connection;
     private SqlCompletionService? _completion;
+
+    /// <summary>The file as last read or written, or null for a query that was never saved.</summary>
+    private SqlFile? _file;
+
+    internal QueryTabViewModel(SqlFile file, SessionNodeViewModel connection, ConnectionManager manager)
+        : this(file.Name, connection, manager)
+    {
+        _file = file;
+        SqlText = file.Text;
+    }
 
     internal QueryTabViewModel(string title, SessionNodeViewModel connection, ConnectionManager manager)
         : this(title, connection.Profile, manager)
@@ -66,6 +78,69 @@ public sealed partial class QueryTabViewModel : TabViewModel
 
     [ObservableProperty]
     public partial string SqlText { get; set; }
+
+    partial void OnSqlTextChanged(string value) => UpdateUnsavedChanges();
+
+    /// <summary>The file this script was opened from or saved to, or null.</summary>
+    public string? FilePath => _file?.Path;
+
+    public override string? TitleTip => FilePath;
+
+    /// <summary>Set by the main window: asks where to save, with a suggested name, and returns the path or null.</summary>
+    public Func<string, Task<string?>>? PickSaveFile { get; set; }
+
+    /// <summary>Only a file has changes to lose: a query that was never saved closes without a question.</summary>
+    private void UpdateUnsavedChanges()
+    {
+        HasUnsavedChanges = _file is { } file && SqlText != file.Text;
+        SaveCommand.NotifyCanExecuteChanged();
+    }
+
+    private bool CanSave => _file is null ? !string.IsNullOrWhiteSpace(SqlText) : HasUnsavedChanges;
+
+    /// <summary>Writes the script to its file, or to a new one the user picks.</summary>
+    [RelayCommand(CanExecute = nameof(CanSave))]
+    private async Task SaveAsync()
+    {
+        string name = Title;
+        try
+        {
+            string? path = FilePath;
+            if (_file is null)
+            {
+                path = PickSaveFile is null ? null : await PickSaveFile(SuggestedFileName());
+            }
+            else if (_file.HasChangedOnDisk && (Confirm is null
+                || !await Confirm($"Another program has changed {name} since you opened it. Overwrite it with your version?")))
+            {
+                return;
+            }
+            if (path is null)
+            {
+                return;
+            }
+
+            name = Path.GetFileName(path);
+            var before = _file?.Encoding;
+            _file = await SqlFile.WriteAsync(path, SqlText, before);
+            Title = _file.Name;
+            OnPropertyChanged(nameof(FilePath));
+            OnPropertyChanged(nameof(TitleTip));
+            UpdateUnsavedChanges(); // the user may have typed on while it was written
+            StatusText = before is null || before == _file.Encoding
+                ? $"Saved {_file.Path}."
+                : $"Saved {_file.Path} as UTF-8, because {before.WebName} does not have all of its characters.";
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Could not save {name}: {ex.Message}";
+        }
+    }
+
+    private string SuggestedFileName() => string.Join("_", Title.Split(Path.GetInvalidFileNameChars())) + ".sql";
+
+    public override async Task<bool> ConfirmCloseAsync() =>
+        !HasUnsavedChanges || (Confirm is not null && await Confirm($"Discard the unsaved changes to {Title}?"));
 
     /// <summary>Set by the view: the text selected in the editor, or empty.</summary>
     public Func<string>? GetSelectedText { get; set; }
