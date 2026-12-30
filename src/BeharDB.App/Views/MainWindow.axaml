@@ -214,6 +214,8 @@
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <TextBlock Text="{Binding Badge}" Width="22" FontSize="11" FontWeight="SemiBold"
                                        Foreground="{DynamicResource BeharTextMutedBrush}" VerticalAlignment="Center" />
+                            <!-- Before the title, where a long name cannot push it out of view. -->
+                            <views:EnvironmentBadge Environment="{Binding ConnectionEnvironment}" />
                             <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
                         </StackPanel>
                     </TreeDataTemplate>
@@ -231,6 +233,7 @@
                 <TabControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:TabViewModel">
                         <StackPanel Orientation="Horizontal" Spacing="6">
+                            <views:EnvironmentBadge Environment="{Binding ConnectionEnvironment}" />
                             <TextBlock Text="{Binding Title}" FontSize="13" VerticalAlignment="Center" ToolTip.Tip="{Binding TitleTip}" />
                             <TextBlock Text="●" FontSize="9" VerticalAlignment="Center" IsVisible="{Binding HasUnsavedChanges}"
                                        Foreground="{DynamicResource BeharWarningBrush}" AutomationProperties.Name="Unsaved changes" />

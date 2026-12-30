@@ -30,6 +30,12 @@ public sealed record ConnectionProfile
     /// <summary>List every database of the server under the connection, not only <see cref="Database"/>.</summary>
     public bool ShowAllDatabases { get; init; }
 
+    /// <summary>
+    /// What the database is used for, such as "production", or null when not marked. Only the app
+    /// reads it, to mark the connection; it does not change how BeharDB connects.
+    /// </summary>
+    public string? Environment { get; init; }
+
     /// <summary>Engine-specific settings such as SSL mode.</summary>
     public IReadOnlyDictionary<string, string> Options { get; init; } = new Dictionary<string, string>();
 }

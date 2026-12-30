@@ -6,97 +6,102 @@
              x:DataType="vm:TableDataTabViewModel">
 
     <Grid Name="Layout" RowDefinitions="Auto,Auto,Auto,Auto,*,Auto">
-        <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="6" Margin="6">
-            <Button Classes="action icon" Command="{Binding RefreshCommand}" AutomationProperties.Name="Refresh">
-                <ToolTip.Tip>
-                    <views:ActionTip Title="Refresh" Keys="F5"
-                                     Details="Loads this page of rows again." />
-                </ToolTip.Tip>
-                <Path Classes="icon" Data="{StaticResource IconRefresh}" />
-            </Button>
-            <Button Classes="action icon" Command="{Binding CancelCommand}" AutomationProperties.Name="Cancel">
-                <ToolTip.Tip>
-                    <views:ActionTip Title="Cancel" Keys="Esc"
-                                     Details="Stops loading. The rows on screen stay." />
-                </ToolTip.Tip>
-                <Path Classes="icon" Data="{StaticResource IconStop}" />
-            </Button>
-            <Border Classes="separator" />
-            <Button Classes="action icon" Command="{Binding PreviousPageCommand}" AutomationProperties.Name="Previous page">
-                <ToolTip.Tip>
-                    <views:ActionTip Title="Previous page"
-                                     Details="Shows the rows before these." />
-                </ToolTip.Tip>
-                <Path Classes="icon" Data="{StaticResource IconPrevious}" />
-            </Button>
-            <Button Classes="action icon" Command="{Binding NextPageCommand}" AutomationProperties.Name="Next page">
-                <ToolTip.Tip>
-                    <views:ActionTip Title="Next page"
-                                     Details="Shows the rows after these." />
-                </ToolTip.Tip>
-                <Path Classes="icon" Data="{StaticResource IconNext}" />
-            </Button>
-            <Border Classes="separator" />
-            <ToggleButton Classes="action" Command="{Binding ToggleEditModeCommand}" IsChecked="{Binding IsEditMode, Mode=OneWay}">
-                <ToolTip.Tip>
-                    <views:ActionTip Title="Edit mode"
-                                     Details="Lets you change, add and delete rows. Only for tables with a primary key." />
-                </ToolTip.Tip>
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                    <Path Classes="icon" Data="{StaticResource IconEdit}" />
-                    <TextBlock Text="Edit mode" VerticalAlignment="Center" />
-                </StackPanel>
-            </ToggleButton>
-            <ToggleButton Classes="action" IsChecked="{Binding IsSqlVisible}">
-                <ToolTip.Tip>
-                    <views:ActionTip Title="SQL"
-                                     Details="Shows the query behind these rows. Edit it, and the rows follow while you type." />
-                </ToolTip.Tip>
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                    <Path Classes="icon" Data="{StaticResource IconSql}" />
-                    <TextBlock Text="SQL" VerticalAlignment="Center" />
-                </StackPanel>
-            </ToggleButton>
-            <Border Classes="separator" />
-            <Button Classes="action icon" Command="{Binding SaveCommand}" HotKey="{views:Shortcut Ctrl+S}" AutomationProperties.Name="Save changes">
-                <ToolTip.Tip>
-                    <views:ActionTip Title="Save changes" Keys="Ctrl+S"
-                                     Details="Writes all changed, added and deleted rows to the database, or none of them if one fails." />
-                </ToolTip.Tip>
-                <Path Classes="icon" Data="{StaticResource IconSave}" />
-            </Button>
-            <Button Classes="action icon" Command="{Binding DiscardCommand}" AutomationProperties.Name="Discard changes">
-                <ToolTip.Tip>
-                    <views:ActionTip Title="Discard changes"
-                                     Details="Puts all rows back as they were loaded." />
-                </ToolTip.Tip>
-                <Path Classes="icon" Data="{StaticResource IconDiscard}" />
-            </Button>
-            <Border Classes="separator" />
-            <Button Classes="action icon" Command="{Binding AddRowCommand}" AutomationProperties.Name="Add row">
-                <ToolTip.Tip>
-                    <views:ActionTip Title="Add row" Keys="Insert, in the rows"
-                                     Details="Adds a row below the others. It is saved together with the other changes." />
-                </ToolTip.Tip>
-                <Path Classes="icon" Data="{StaticResource IconAddRow}" />
-            </Button>
-            <Button Classes="action icon" Command="{Binding DeleteRowsCommand}" AutomationProperties.Name="Delete rows">
-                <ToolTip.Tip>
-                    <views:ActionTip Title="Delete rows" Keys="Delete, in the rows"
-                                     Details="Marks the selected rows for deletion when you save. Again takes the marks away." />
-                </ToolTip.Tip>
-                <Path Classes="icon" Data="{StaticResource IconDelete}" />
-            </Button>
-            <Button Classes="action icon" Command="{Binding SetNullCommand}" AutomationProperties.Name="Set NULL">
-                <ToolTip.Tip>
-                    <views:ActionTip Title="Set NULL" Keys="Ctrl+0, in the rows"
-                                     Details="Empties the selected cell. Not possible in a column that requires a value." />
-                </ToolTip.Tip>
-                <Path Classes="icon" Data="{StaticResource IconSetNull}" />
-            </Button>
-            <TextBlock Text="{Binding FullName}" VerticalAlignment="Center" Margin="8,0,0,0" />
-            <TextBlock Text="{Binding ConnectionName}" VerticalAlignment="Center" Foreground="{DynamicResource BeharTextMutedBrush}" />
-        </StackPanel>
+        <DockPanel Grid.Row="0" Margin="6">
+            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="6">
+                <Button Classes="action icon" Command="{Binding RefreshCommand}" AutomationProperties.Name="Refresh">
+                    <ToolTip.Tip>
+                        <views:ActionTip Title="Refresh" Keys="F5"
+                                         Details="Loads this page of rows again." />
+                    </ToolTip.Tip>
+                    <Path Classes="icon" Data="{StaticResource IconRefresh}" />
+                </Button>
+                <Button Classes="action icon" Command="{Binding CancelCommand}" AutomationProperties.Name="Cancel">
+                    <ToolTip.Tip>
+                        <views:ActionTip Title="Cancel" Keys="Esc"
+                                         Details="Stops loading. The rows on screen stay." />
+                    </ToolTip.Tip>
+                    <Path Classes="icon" Data="{StaticResource IconStop}" />
+                </Button>
+                <Border Classes="separator" />
+                <Button Classes="action icon" Command="{Binding PreviousPageCommand}" AutomationProperties.Name="Previous page">
+                    <ToolTip.Tip>
+                        <views:ActionTip Title="Previous page"
+                                         Details="Shows the rows before these." />
+                    </ToolTip.Tip>
+                    <Path Classes="icon" Data="{StaticResource IconPrevious}" />
+                </Button>
+                <Button Classes="action icon" Command="{Binding NextPageCommand}" AutomationProperties.Name="Next page">
+                    <ToolTip.Tip>
+                        <views:ActionTip Title="Next page"
+                                         Details="Shows the rows after these." />
+                    </ToolTip.Tip>
+                    <Path Classes="icon" Data="{StaticResource IconNext}" />
+                </Button>
+                <Border Classes="separator" />
+                <ToggleButton Classes="action" Command="{Binding ToggleEditModeCommand}" IsChecked="{Binding IsEditMode, Mode=OneWay}">
+                    <ToolTip.Tip>
+                        <views:ActionTip Title="Edit mode"
+                                         Details="Lets you change, add and delete rows. Only for tables with a primary key." />
+                    </ToolTip.Tip>
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Path Classes="icon" Data="{StaticResource IconEdit}" />
+                        <TextBlock Text="Edit mode" VerticalAlignment="Center" />
+                    </StackPanel>
+                </ToggleButton>
+                <ToggleButton Classes="action" IsChecked="{Binding IsSqlVisible}">
+                    <ToolTip.Tip>
+                        <views:ActionTip Title="SQL"
+                                         Details="Shows the query behind these rows. Edit it, and the rows follow while you type." />
+                    </ToolTip.Tip>
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Path Classes="icon" Data="{StaticResource IconSql}" />
+                        <TextBlock Text="SQL" VerticalAlignment="Center" />
+                    </StackPanel>
+                </ToggleButton>
+                <Border Classes="separator" />
+                <Button Classes="action icon" Command="{Binding SaveCommand}" HotKey="{views:Shortcut Ctrl+S}" AutomationProperties.Name="Save changes">
+                    <ToolTip.Tip>
+                        <views:ActionTip Title="Save changes" Keys="Ctrl+S"
+                                         Details="Writes all changed, added and deleted rows to the database, or none of them if one fails." />
+                    </ToolTip.Tip>
+                    <Path Classes="icon" Data="{StaticResource IconSave}" />
+                </Button>
+                <Button Classes="action icon" Command="{Binding DiscardCommand}" AutomationProperties.Name="Discard changes">
+                    <ToolTip.Tip>
+                        <views:ActionTip Title="Discard changes"
+                                         Details="Puts all rows back as they were loaded." />
+                    </ToolTip.Tip>
+                    <Path Classes="icon" Data="{StaticResource IconDiscard}" />
+                </Button>
+                <Border Classes="separator" />
+                <Button Classes="action icon" Command="{Binding AddRowCommand}" AutomationProperties.Name="Add row">
+                    <ToolTip.Tip>
+                        <views:ActionTip Title="Add row" Keys="Insert, in the rows"
+                                         Details="Adds a row below the others. It is saved together with the other changes." />
+                    </ToolTip.Tip>
+                    <Path Classes="icon" Data="{StaticResource IconAddRow}" />
+                </Button>
+                <Button Classes="action icon" Command="{Binding DeleteRowsCommand}" AutomationProperties.Name="Delete rows">
+                    <ToolTip.Tip>
+                        <views:ActionTip Title="Delete rows" Keys="Delete, in the rows"
+                                         Details="Marks the selected rows for deletion when you save. Again takes the marks away." />
+                    </ToolTip.Tip>
+                    <Path Classes="icon" Data="{StaticResource IconDelete}" />
+                </Button>
+                <Button Classes="action icon" Command="{Binding SetNullCommand}" AutomationProperties.Name="Set NULL">
+                    <ToolTip.Tip>
+                        <views:ActionTip Title="Set NULL" Keys="Ctrl+0, in the rows"
+                                         Details="Empties the selected cell. Not possible in a column that requires a value." />
+                    </ToolTip.Tip>
+                    <Path Classes="icon" Data="{StaticResource IconSetNull}" />
+                </Button>
+                <views:EnvironmentBadge Environment="{Binding ConnectionEnvironment}" ShowName="True" Margin="8,0,0,0" />
+                <TextBlock Text="{Binding FullName}" VerticalAlignment="Center" Margin="2,0,0,0" />
+            </StackPanel>
+            <!-- Takes what is left of the row, and is cut short rather than cut off. -->
+            <TextBlock Text="{Binding ConnectionName}" VerticalAlignment="Center" Foreground="{DynamicResource BeharTextMutedBrush}"
+                       Margin="6,0,0,0" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding ConnectionName}" />
+        </DockPanel>
 
         <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" Margin="6,0,6,6">
             <TextBox Name="FilterBox" Text="{Binding FilterText}" PlaceholderText="Filter: a WHERE condition, for example id &gt; 100"

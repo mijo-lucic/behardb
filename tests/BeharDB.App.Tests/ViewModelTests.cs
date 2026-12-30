@@ -251,6 +251,71 @@ public class ViewModelTests
     }
 
     [Fact]
+    public void Dialog_offers_the_environments_and_starts_without_one()
+    {
+        var dialog = new ConnectionDialogViewModel(_manager) { Name = "dev" };
+
+        Assert.Equal(["None", "Local", "Dev", "Testing", "Staging", "Production"], dialog.Environments.Select(e => e.Name));
+        Assert.Equal("None", dialog.SelectedEnvironment.Name);
+        Assert.Null(dialog.BuildProfile(out _)!.Environment);
+    }
+
+    [Fact]
+    public async Task Editing_the_environment_saves_it_and_marks_the_connection_and_its_new_tabs()
+    {
+        SaveProfile();
+        var preselected = new List<string>();
+        string choice = "Production";
+        var main = new MainViewModel(_manager)
+        {
+            ShowConnectionDialog = dialog =>
+            {
+                preselected.Add(dialog.SelectedEnvironment.Name);
+                dialog.SelectedEnvironment = dialog.Environments.Single(e => e.Name == choice);
+                return Task.FromResult(dialog.BuildProfile(out _));
+            },
+        };
+        main.SelectedNode = main.Connections[0];
+        Assert.Equal("", main.Connections[0].ConnectionEnvironment.Code);
+
+        await main.EditConnectionCommand.ExecuteAsync(null);
+        Assert.Equal("production", Assert.Single(_manager.GetProfiles()).Environment);
+        Assert.Equal("PROD", Assert.Single(main.Connections).ConnectionEnvironment.Code);
+        main.NewQueryCommand.Execute(null);
+        Assert.Equal("PROD", main.SelectedTab!.ConnectionEnvironment.Code);
+
+        choice = "None";
+        await main.EditConnectionCommand.ExecuteAsync(null);
+        Assert.Equal(["None", "Production"], preselected);
+        Assert.Null(Assert.Single(_manager.GetProfiles()).Environment);
+    }
+
+    [Fact]
+    public void Editing_keeps_the_options_that_the_dialog_does_not_show()
+    {
+        var profile = new ConnectionProfile
+        {
+            Name = "dev", ProviderId = "fake", Host = "db", Port = 5432,
+            Options = new Dictionary<string, string> { ["SSL Mode"] = "Require" },
+        };
+        var dialog = new ConnectionDialogViewModel(_manager, profile) { Name = "renamed" };
+
+        var edited = dialog.BuildProfile(out _)!;
+
+        Assert.Equal("renamed", edited.Name);
+        Assert.Equal("Require", edited.Options["SSL Mode"]);
+        Assert.Empty(new ConnectionDialogViewModel(_manager) { Name = "new" }.BuildProfile(out _)!.Options);
+    }
+
+    [Fact]
+    public void An_unknown_environment_shows_as_none()
+    {
+        _manager.Save(new ConnectionProfile { Name = "x", ProviderId = "fake", Environment = "moon" });
+
+        Assert.Equal("None", Assert.Single(new MainViewModel(_manager).Connections).ConnectionEnvironment.Name);
+    }
+
+    [Fact]
     public async Task Dialog_test_reports_success_and_failure()
     {
         var dialog = new ConnectionDialogViewModel(_manager) { Name = "dev" };
