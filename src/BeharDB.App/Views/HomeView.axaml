@@ -1,0 +1,124 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:BeharDB.App.ViewModels"
+             xmlns:services="using:BeharDB.App.Services"
+             xmlns:views="using:BeharDB.App.Views"
+             x:Class="BeharDB.App.Views.HomeView"
+             x:DataType="vm:MainViewModel">
+
+    <UserControl.Styles>
+        <Style Selector="TextBlock.heading">
+            <Setter Property="FontSize" Value="18" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="TextBlock.muted">
+            <Setter Property="Foreground" Value="{DynamicResource BeharTextMutedBrush}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style Selector="StackPanel#News">
+            <Setter Property="Grid.Column" Value="1" />
+        </Style>
+        <!-- Beside a wide tree there is no room for two columns: the news goes below the guide. -->
+        <ContainerQuery Name="home" Query="max-width:620">
+            <Style Selector="StackPanel#Guide">
+                <Setter Property="Grid.ColumnSpan" Value="2" />
+            </Style>
+            <Style Selector="StackPanel#News">
+                <Setter Property="Grid.Column" Value="0" />
+                <Setter Property="Grid.ColumnSpan" Value="2" />
+                <Setter Property="Grid.Row" Value="1" />
+            </Style>
+        </ContainerQuery>
+    </UserControl.Styles>
+
+    <Panel Container.Name="home" Container.Sizing="Width">
+        <ScrollViewer>
+            <StackPanel Margin="32,28" Spacing="24" MaxWidth="840">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                    <Image Source="{DynamicResource BeharMarkImage}" Width="56" Height="56" VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Text="BeharDB" FontSize="28" FontWeight="SemiBold" />
+                        <TextBlock Classes="muted" Text="A PostgreSQL database manager for Windows." />
+                    </StackPanel>
+                </Grid>
+
+                <WrapPanel ItemSpacing="8" LineSpacing="8">
+                    <!-- The accent marks the first thing to do, and only until it is done. -->
+                    <Button Content="New connection" Classes.accent="{Binding !Connections.Count}" Command="{Binding NewConnectionCommand}" />
+                    <Button Content="New query" Command="{Binding NewQueryCommand}" ToolTip.ShowOnDisabled="True"
+                            ToolTip.Tip="Opens a SQL editor on the connection selected in the tree." />
+                </WrapPanel>
+
+                <Border Height="1" Background="{DynamicResource BeharBorderBrush}" />
+
+                <Grid ColumnDefinitions="3*,2*" RowDefinitions="Auto,Auto" ColumnSpacing="40" RowSpacing="28">
+                    <StackPanel Name="Guide" Spacing="16">
+                        <TextBlock Classes="heading" Text="Quick guide" />
+                        <ItemsControl>
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Spacing="16" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="views:GuideStep">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                                        <Path Classes="icon" Data="{Binding Icon}" VerticalAlignment="Top" Margin="0,2,0,0"
+                                              TextElement.Foreground="{DynamicResource BeharTextMutedBrush}" />
+                                        <StackPanel Grid.Column="1" Spacing="2">
+                                            <WrapPanel ItemSpacing="10">
+                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                                                <TextBlock Classes="muted" Text="{Binding Keys}" FontSize="12" VerticalAlignment="Center"
+                                                           IsVisible="{Binding Keys, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                            </WrapPanel>
+                                            <TextBlock Classes="muted" Text="{Binding Details}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                            <views:GuideStep Icon="{StaticResource IconNewConnection}" Title="Connect to a server" Keys="Ctrl+Shift+N"
+                                             Details="Choose New connection and enter the address and login. You can test them before you save." />
+                            <views:GuideStep Icon="{StaticResource IconSchema}" Title="Browse the database"
+                                             Details="Expand a connection in the tree to see its schemas, tables and views." />
+                            <views:GuideStep Icon="{StaticResource IconViewData}" Title="Open a table" Keys="Enter or double-click"
+                                             Details="Click a column header to sort. To see fewer rows, type a condition such as id &gt; 100 in the filter box." />
+                            <views:GuideStep Icon="{StaticResource IconNewQuery}" Title="Write a query" Keys="Ctrl+T, then F5 to run"
+                                             Details="Select a connection first. F5 runs the whole script, or only the text you selected." />
+                            <views:GuideStep Icon="{StaticResource IconEdit}" Title="Change rows" Keys="Ctrl+S to save"
+                                             Details="Turn on Edit mode in a table that has a primary key. Nothing is written until you save." />
+                            <views:GuideStep Icon="{StaticResource IconSave}" Title="Back up and restore"
+                                             Details="Right-click a connection and choose Backup or Restore. This uses the PostgreSQL tools on your computer." />
+                        </ItemsControl>
+                        <TextBlock Classes="muted" Text="Press F1 for all keyboard shortcuts." />
+                    </StackPanel>
+
+                    <StackPanel Name="News" Spacing="16">
+                        <TextBlock Classes="heading" Text="What&apos;s new" />
+                        <ItemsControl ItemsSource="{Binding WhatsNew}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Spacing="16" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="services:ReleaseNote">
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" />
+                                        <ItemsControl ItemsSource="{Binding Changes}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="x:String">
+                                                    <TextBlock Classes="muted" Text="{Binding}" Margin="0,0,0,6" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </ScrollViewer>
+    </Panel>
+
+</UserControl>

@@ -1,0 +1,51 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace BeharDB.App.Services;
+
+/// <summary>What one version brought.</summary>
+/// <param name="Version">Such as 1.2.0, or null for what is not released yet.</param>
+public sealed record ReleaseNote(string? Version, IReadOnlyList<string> Changes)
+{
+    public string Heading { get; init; } = Version ?? "Next version";
+}
+
+/// <summary>
+/// The news on the home page. It is part of the app, so it needs no network and always fits the version that runs.
+/// Add a line under the null version with each change a user can see, and give that entry its number when it is released.
+/// </summary>
+public static class ReleaseNotes
+{
+    /// <summary>The newest first.</summary>
+    public static IReadOnlyList<ReleaseNote> All { get; } =
+    [
+        new(null,
+        [
+            "Tables are easier to read: compact rows, a calmer selection and numbers aligned to the right.",
+            "This home page. Click the blossom in the toolbar to open it.",
+        ]),
+        new("1.2.0",
+        [
+            "The SQL editor suggests keywords, tables, columns and functions. Press Ctrl+Space.",
+            "Light, dark or the Windows setting, in five colour schemes. Use the palette button at the top right.",
+        ]),
+        new("1.1.2", ["The arrows in the tree are easier to click."]),
+        new("1.1.1", ["A backup of chosen schemas restores into a new database without errors."]),
+        new("1.1.0",
+        [
+            "A connection can list every database of its server. You can create and delete databases there.",
+            "Restore can create the database, or replace the one that is there.",
+        ]),
+    ];
+
+    /// <summary>
+    /// The news for the running version. A released build whose entry still has no number shows it under its own.
+    /// </summary>
+    public static IReadOnlyList<ReleaseNote> For(string currentVersion)
+    {
+        string? newest = All.FirstOrDefault(n => n.Version is not null)?.Version;
+        bool isNewer = Version.TryParse(currentVersion, out var current) && Version.TryParse(newest, out var listed) && current > listed;
+        return All.Select(n => n.Version is null && isNewer ? n with { Heading = currentVersion } : n).ToList();
+    }
+}

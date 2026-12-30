@@ -109,6 +109,8 @@ With Docker running, use `dotnet test .\BeharDB.slnx` to run the full suite.
 
 ## Releasing
 
+The home page of BeharDB shows what is new in each version. Before you tag a release, check the first entry in [ReleaseNotes.cs](src/BeharDB.App/Services/ReleaseNotes.cs) and replace its `null` with the version.
+
 Releases are built by the [Release workflow](.github/workflows/release.yml). To publish a new version, tag a commit on `main` with the version and push the tag:
 
 ```powershell
