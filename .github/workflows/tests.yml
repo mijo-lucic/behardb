@@ -1,9 +1,10 @@
 name: Tests
 
+# Only on pull requests: a merge into main brings what its pull request has already tested.
+# Run it by hand from the Actions tab when main needs a check of its own.
 on:
-  push:
-    branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
