@@ -12,14 +12,14 @@ public class PostgreSqlBackupTests
     [Theory]
     [InlineData("250; 2615 2200 SCHEMA - public pg_database_owner", true)]
     [InlineData("250; 2615 2200 SCHEMA - public", true)]
-    [InlineData("251; 2615 16493 SCHEMA - micromap micromap", false)]
+    [InlineData("251; 2615 16493 SCHEMA - sales shop_owner", false)]
     [InlineData("6676; 0 0 COMMENT - SCHEMA public pg_database_owner", false)]
-    [InlineData("252; 2615 18526 SCHEMA - public_archive micromap", false)]
+    [InlineData("252; 2615 18526 SCHEMA - public_archive shop_owner", false)]
     public void Public_schema_is_found_in_the_table_of_contents(string line, bool expected) =>
         Assert.Equal(expected, PostgreSqlBackup.IsPublicSchemaEntry(line));
 
     [Theory]
-    [InlineData("micromap-dev", "postgres")]
+    [InlineData("shop-dev", "postgres")]
     [InlineData("postgres", "template1")]
     public void Databases_are_deleted_and_created_from_another_one(string database, string maintenance) =>
         Assert.Equal(maintenance, PostgreSqlDatabases.MaintenanceDatabase(database));

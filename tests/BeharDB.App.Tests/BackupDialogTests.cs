@@ -15,7 +15,7 @@ public sealed class BackupDialogTests : IDisposable
     public BackupDialogTests()
     {
         _manager = new ConnectionManager(new ProviderRegistry([_provider]), new InMemoryProfileStore(), new InMemorySecretStore());
-        var profile = new ConnectionProfile { Name = "prod", ProviderId = "fake", Host = "h", Database = "micromap", Password = "pw" };
+        var profile = new ConnectionProfile { Name = "prod", ProviderId = "fake", Host = "h", Database = "shop", Password = "pw" };
         _manager.Save(profile);
         _profile = _manager.GetProfiles().Single();
     }
@@ -27,17 +27,17 @@ public sealed class BackupDialogTests : IDisposable
     {
         var dialog = new BackupDialogViewModel(_manager, _profile, new DateTime(2026, 12, 29, 11, 39, 0));
 
-        Assert.Equal("dump-micromap-prod-202612291139.sql", dialog.FileName);
+        Assert.Equal("dump-shop-prod-202612291139.sql", dialog.FileName);
         Assert.Equal(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), dialog.Folder);
         Assert.Equal(@"C:\fake\bin", dialog.ToolsDirectory);
         Assert.False(dialog.IsError);
     }
 
     [Theory]
-    [InlineData("MicroMap STG", "micromap", "dump-micromap-STG-202612291139")]
-    [InlineData("MicroMap DEMO DE", "micromap", "dump-micromap-DEMO-DE-202612291139")]
-    [InlineData("micromap", "micromap", "dump-micromap-202612291139")]
-    [InlineData("MicroMap DEV", "micromap_dev", "dump-micromap_dev-202612291139")]
+    [InlineData("Shop Staging", "shop", "dump-shop-Staging-202612291139")]
+    [InlineData("Shop Demo EU", "shop", "dump-shop-Demo-EU-202612291139")]
+    [InlineData("shop", "shop", "dump-shop-202612291139")]
+    [InlineData("Shop DEV", "shop_dev", "dump-shop_dev-202612291139")]
     [InlineData("Local", null, "dump-postgres-Local-202612291139")]
     [InlineData("Shop (dev)", "shop", "dump-shop-dev-202612291139")]
     [InlineData("a/b c", "my/shop", "dump-my_shop-a-b-c-202612291139")]
@@ -51,17 +51,17 @@ public sealed class BackupDialogTests : IDisposable
     [Fact]
     public async Task Schemas_without_access_start_unchecked_and_only_the_checked_ones_are_backed_up()
     {
-        _provider.BackupSchemas.AddRange([new("micromap", true), new("micromap_migration", false), new("public", true)]);
+        _provider.BackupSchemas.AddRange([new("sales", true), new("sales_archive", false), new("public", true)]);
         var dialog = new BackupDialogViewModel(_manager, _profile) { Folder = _folder, FileName = "b.sql" };
 
         await dialog.LoadSchemasAsync();
 
-        Assert.Equal(["micromap", "micromap_migration (no access)", "public"], dialog.Schemas.Select(s => s.Label));
+        Assert.Equal(["sales", "sales_archive (no access)", "public"], dialog.Schemas.Select(s => s.Label));
         Assert.Equal([true, false, true], dialog.Schemas.Select(s => s.IsSelected));
         Assert.Contains("no access", dialog.SchemasText);
 
         await dialog.BackupCommand.ExecuteAsync(null);
-        Assert.Equal(["micromap", "public"], Assert.Single(_provider.Backups).Request.Schemas);
+        Assert.Equal(["sales", "public"], Assert.Single(_provider.Backups).Request.Schemas);
     }
 
     [Fact]
@@ -183,7 +183,7 @@ public sealed class BackupDialogTests : IDisposable
         var dialog = new RestoreDialogViewModel(_manager, _profile)
         {
             FilePath = file,
-            Database = "micromap_local",
+            Database = "shop_local",
             Confirm = _ => Task.FromResult(true),
         };
         dialog.CloseRequested += m => closed = m;
@@ -193,8 +193,8 @@ public sealed class BackupDialogTests : IDisposable
 
         var (profile, request) = Assert.Single(_provider.Restores);
         Assert.Equal("pw", profile.Password);
-        Assert.Equal(("micromap_local", file), (request.Database, request.FilePath));
-        Assert.Contains("micromap_local", closed);
+        Assert.Equal(("shop_local", file), (request.Database, request.FilePath));
+        Assert.Contains("shop_local", closed);
     }
 
     [Fact]

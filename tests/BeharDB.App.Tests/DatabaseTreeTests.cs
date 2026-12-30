@@ -223,16 +223,16 @@ public sealed class DatabaseTreeTests : IDisposable
         main.AskText = p =>
         {
             prompt = p;
-            return Task.FromResult<string?>("  micromap-dev ");
+            return Task.FromResult<string?>("  shop-dev ");
         };
 
         Assert.True(main.CanCreateDatabase);
         await main.CreateDatabaseCommand.ExecuteAsync(null);
 
         Assert.Equal("Name of the new database on localhost:", prompt);
-        Assert.Equal(["app", "micromap-dev", "postgres"], connection.Children.Select(c => c.Title));
-        Assert.Equal("micromap-dev", Assert.IsType<DatabaseNodeViewModel>(main.SelectedNode).Database);
-        Assert.Equal("Created the database micromap-dev.", main.StatusText);
+        Assert.Equal(["app", "postgres", "shop-dev"], connection.Children.Select(c => c.Title));
+        Assert.Equal("shop-dev", Assert.IsType<DatabaseNodeViewModel>(main.SelectedNode).Database);
+        Assert.Equal("Created the database shop-dev.", main.StatusText);
     }
 
     [Fact]
