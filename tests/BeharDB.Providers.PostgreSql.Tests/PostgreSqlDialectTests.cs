@@ -85,4 +85,16 @@ public class PostgreSqlDialectTests : SqlDialectContractTests
             "select * from \"shop\".\"Order Items\" order by \"order_id\" desc, \"line\" limit 501 offset 1000",
             Dialect.BuildPageQuery(request with { OrderBy = [new SortColumn("order_id", Descending: true), new SortColumn("line")] }).Text);
     }
+
+    [Theory]
+    [InlineData("set search_path to shop", true)]
+    [InlineData("RESET ALL", true)]
+    [InlineData("-- a\n/* b /* c */ */ Set x = 1", true)]
+    [InlineData("settle()", false)]
+    [InlineData("update t set a = 1", false)]
+    [InlineData("/* set */ delete from t", false)]
+    [InlineData("-- set", false)]
+    [InlineData("", false)]
+    public void Settings_are_told_by_their_first_word(string statement, bool expected) =>
+        Assert.Equal(expected, PostgreSqlDialect.IsSetting(statement));
 }

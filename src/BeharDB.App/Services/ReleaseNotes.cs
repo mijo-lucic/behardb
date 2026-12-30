@@ -24,6 +24,7 @@ public static class ReleaseNotes
         new(null,
         [
             "Right-click in the tree to connect, disconnect, edit or delete a connection, open a query, view data or refresh.",
+            "Make a connection read-only in its settings. Its queries can then read, but not change anything.",
             "Mark a connection as Local, Dev, Testing, Staging or Production. A coloured badge shows it in the tree and on every tab.",
         ]),
         new("1.3.0",

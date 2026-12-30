@@ -52,7 +52,7 @@ public class RenderTests(AvaloniaTestSession avalonia)
             ];
             var manager = new ConnectionManager(new ProviderRegistry([provider]), new InMemoryProfileStore(), new InMemorySecretStore());
             manager.Save(new ConnectionProfile { Name = "Orders (dev)", ProviderId = "fake", Environment = "dev" });
-            manager.Save(new ConnectionProfile { Name = "Orders (production)", ProviderId = "fake", Environment = "production" });
+            manager.Save(new ConnectionProfile { Name = "Orders (production)", ProviderId = "fake", Environment = "production", ReadOnly = true });
             manager.Save(new ConnectionProfile { Name = "Reports", ProviderId = "fake", Environment = "local" });
             manager.Save(new ConnectionProfile { Name = "Shop", ProviderId = "fake", Environment = "testing" });
             manager.Save(new ConnectionProfile { Name = "Shop next", ProviderId = "fake", Environment = "staging" });

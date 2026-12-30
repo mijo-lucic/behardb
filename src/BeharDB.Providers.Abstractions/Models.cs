@@ -36,6 +36,12 @@ public sealed record ConnectionProfile
     /// </summary>
     public string? Environment { get; init; }
 
+    /// <summary>
+    /// Only read through this connection: the connection manager then opens sessions that refuse changes,
+    /// and does not restore, create or delete databases.
+    /// </summary>
+    public bool ReadOnly { get; init; }
+
     /// <summary>Engine-specific settings such as SSL mode.</summary>
     public IReadOnlyDictionary<string, string> Options { get; init; } = new Dictionary<string, string>();
 }
@@ -60,6 +66,7 @@ public sealed record ExecuteOptions
     /// <summary>
     /// Fail when the statement would change data. Like <see cref="SingleStatement"/>, which this
     /// implies, the server must enforce it: statements run this way are not reviewed by the user first.
+    /// Settings of the session, such as a search path, can still be changed and last.
     /// </summary>
     public bool ReadOnly { get; init; }
 }

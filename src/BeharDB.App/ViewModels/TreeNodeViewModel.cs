@@ -40,6 +40,9 @@ public partial class TreeNodeViewModel : ViewModelBase
     /// <summary>The environment to mark the node with. Only a connection has one: what is under it belongs to it.</summary>
     public virtual ConnectionEnvironment ConnectionEnvironment => ConnectionEnvironment.None;
 
+    /// <summary>Mark the node as read-only. Like the environment, only on the connection itself.</summary>
+    public virtual bool IsReadOnly => false;
+
     public ObservableCollection<TreeNodeViewModel> Children { get; } = [];
 
     [ObservableProperty]
@@ -200,6 +203,8 @@ public sealed partial class ConnectionNodeViewModel : SessionNodeViewModel
     }
 
     public override ConnectionEnvironment ConnectionEnvironment => ConnectionEnvironment.Find(Profile.Environment);
+
+    public override bool IsReadOnly => Profile.ReadOnly;
 
     /// <summary>True when the databases of the server are listed under the connection.</summary>
     public bool ShowsAllDatabases => Profile.ShowAllDatabases && Manager.GetDatabaseAdmin(Profile) is not null;

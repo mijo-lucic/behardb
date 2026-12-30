@@ -15,7 +15,7 @@
     <Grid Margin="20" RowDefinitions="*,Auto">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="14">
-                <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="8">
+                <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="8">
                     <TextBlock Grid.Row="0" Text="Database type" VerticalAlignment="Center" />
                     <ComboBox Grid.Row="0" Grid.Column="1" HorizontalAlignment="Stretch"
                               ItemsSource="{Binding Providers}" SelectedItem="{Binding SelectedProvider}">
@@ -60,6 +60,9 @@
 
                     <TextBlock Grid.Row="8" Text="Password" VerticalAlignment="Center" />
                     <TextBox Grid.Row="8" Grid.Column="1" Text="{Binding Password}" PasswordChar="•" />
+
+                    <CheckBox Grid.Row="9" Grid.Column="1" IsChecked="{Binding ReadOnly}" Content="Read-only"
+                              ToolTip.Tip="Queries can read but not change anything: the server refuses the rest. Editing rows, restoring, and creating or deleting databases are turned off." />
                 </Grid>
 
                 <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" MinHeight="20"

@@ -195,7 +195,7 @@
                         <MenuItem Header="Restore…" Command="{Binding RestoreCommand}" />
                         <Separator IsVisible="{Binding CanCreateDatabase}" />
                         <MenuItem Header="Create database…" Command="{Binding CreateDatabaseCommand}" IsVisible="{Binding CanCreateDatabase}" />
-                        <MenuItem Header="Delete database…" Command="{Binding DeleteDatabaseCommand}" IsVisible="{Binding IsDatabaseSelected}" />
+                        <MenuItem Header="Delete database…" Command="{Binding DeleteDatabaseCommand}" IsVisible="{Binding CanDeleteDatabase}" />
                         <Separator />
                         <MenuItem Header="New connection…" Command="{Binding NewConnectionCommand}" InputGesture="{views:Shortcut Ctrl+Shift+N}" />
                     </ContextMenu>
@@ -232,6 +232,8 @@
                             <!-- Before the title, where a long name cannot push it out of view. -->
                             <views:EnvironmentBadge Environment="{Binding ConnectionEnvironment}" />
                             <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
+                            <TextBlock Text="read-only" IsVisible="{Binding IsReadOnly}" FontSize="11"
+                                       Foreground="{DynamicResource BeharTextMutedBrush}" VerticalAlignment="Center" />
                         </StackPanel>
                     </TreeDataTemplate>
                 </TreeView.ItemTemplate>

@@ -22,7 +22,8 @@ internal sealed class PostgreSqlQueryExecutor : IQueryExecutor
 
         bool isSingle = options.SingleStatement || options.ReadOnly;
 
-        // Rolled back when disposed. The server refuses to make it writable again once a query has begun.
+        // Rolled back when disposed. The server refuses to make it writable again once a query has begun, and
+        // refuses what cannot run in a transaction, such as ALTER SYSTEM, which a read-only one would let through.
         await using var transaction = options.ReadOnly ? await _connection.BeginTransactionAsync(ct) : null;
 
         // A command may hold several statements separated by semicolons; an entry of a batch may not.
@@ -67,6 +68,7 @@ internal sealed class PostgreSqlQueryExecutor : IQueryExecutor
                 yield break;
             }
 
+            StatementCompleted completed;
             await using (reader)
             {
                 bool hasResult = true;
@@ -128,8 +130,16 @@ internal sealed class PostgreSqlQueryExecutor : IQueryExecutor
                     }
                 }
 
-                yield return new StatementCompleted(Math.Max(reader.RecordsAffected, 0), stopwatch.Elapsed);
+                completed = new StatementCompleted(Math.Max(reader.RecordsAffected, 0), stopwatch.Elapsed);
             }
+
+            // Rolling back would undo the setting too, and the rest of a script may rely on it. Not even one
+            // that makes transactions writable helps later statements: each starts by making its own read-only.
+            if (transaction is not null && PostgreSqlDialect.IsSetting(statement.Text))
+            {
+                await transaction.CommitAsync(ct);
+            }
+            yield return completed;
         }
         finally
         {
