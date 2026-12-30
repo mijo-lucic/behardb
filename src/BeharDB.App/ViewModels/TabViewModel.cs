@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
+using BeharDB.App.Services;
 using BeharDB.Core;
 using BeharDB.Providers.Abstractions;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -35,6 +36,9 @@ public abstract partial class TabViewModel : ViewModelBase, IAsyncDisposable
 
     /// <summary>The connection, and its database when the connection lists them all.</summary>
     public string ConnectionName => Profile.ShowAllDatabases ? $"{Profile.Name} · {Profile.Database}" : Profile.Name;
+
+    /// <summary>The environment of the connection, which marks the tab.</summary>
+    public ConnectionEnvironment ConnectionEnvironment => ConnectionEnvironment.Find(Profile.Environment);
 
     protected ConnectionManager Manager { get; }
 

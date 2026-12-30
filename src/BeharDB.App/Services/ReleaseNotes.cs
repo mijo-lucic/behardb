@@ -23,6 +23,7 @@ public static class ReleaseNotes
     [
         new(null,
         [
+            "Mark a connection as Local, Dev, Testing, Staging or Production. A coloured badge shows it in the tree and on every tab.",
             "Open a .sql file with Ctrl+O and save it with Ctrl+S. BeharDB asks before you close a file with unsaved changes.",
             "Selected text in the SQL editor is easy to read in every colour scheme.",
             "Tables are easier to read: compact rows, a calmer selection and numbers aligned to the right.",

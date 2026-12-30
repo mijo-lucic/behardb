@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading.Tasks;
+using BeharDB.App.Services;
 using BeharDB.Core;
 using BeharDB.Providers.Abstractions;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -35,6 +36,9 @@ public partial class TreeNodeViewModel : ViewModelBase
 
     /// <summary>Short kind marker shown before the title, for example "T" for a table.</summary>
     public string Badge { get; }
+
+    /// <summary>The environment to mark the node with. Only a connection has one: what is under it belongs to it.</summary>
+    public virtual ConnectionEnvironment ConnectionEnvironment => ConnectionEnvironment.None;
 
     public ObservableCollection<TreeNodeViewModel> Children { get; } = [];
 
@@ -192,6 +196,8 @@ public sealed partial class ConnectionNodeViewModel : SessionNodeViewModel
         : base(profile.Name, profile.Name, profile, manager, status)
     {
     }
+
+    public override ConnectionEnvironment ConnectionEnvironment => ConnectionEnvironment.Find(Profile.Environment);
 
     /// <summary>True when the databases of the server are listed under the connection.</summary>
     public bool ShowsAllDatabases => Profile.ShowAllDatabases && Manager.GetDatabaseAdmin(Profile) is not null;

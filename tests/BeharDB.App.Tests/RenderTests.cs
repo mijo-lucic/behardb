@@ -51,8 +51,12 @@ public class RenderTests(AvaloniaTestSession avalonia)
                 new DbObjectNode(DbObjectKind.Table, "orders", "shop"),
             ];
             var manager = new ConnectionManager(new ProviderRegistry([provider]), new InMemoryProfileStore(), new InMemorySecretStore());
-            manager.Save(new ConnectionProfile { Name = "Orders (dev)", ProviderId = "fake" });
-            manager.Save(new ConnectionProfile { Name = "Orders (production)", ProviderId = "fake" });
+            manager.Save(new ConnectionProfile { Name = "Orders (dev)", ProviderId = "fake", Environment = "dev" });
+            manager.Save(new ConnectionProfile { Name = "Orders (production)", ProviderId = "fake", Environment = "production" });
+            manager.Save(new ConnectionProfile { Name = "Reports", ProviderId = "fake", Environment = "local" });
+            manager.Save(new ConnectionProfile { Name = "Shop", ProviderId = "fake", Environment = "testing" });
+            manager.Save(new ConnectionProfile { Name = "Shop next", ProviderId = "fake", Environment = "staging" });
+            manager.Save(new ConnectionProfile { Name = "Unmarked", ProviderId = "fake" });
 
             // 1. Empty state.
             var main = new MainViewModel(manager);
@@ -86,6 +90,10 @@ public class RenderTests(AvaloniaTestSession avalonia)
             tab.SelectedResult = result;
             tab.Messages = "[1] 200 rows in 12 ms";
             tab.StatusText = "Done in 14 ms.";
+            Dispatcher.UIThread.RunJobs();
+            // On the tree node, the tab and beside the connection name; the unmarked connection has none.
+            Assert.Equal(["DEV", "DEV", "Dev", "LOCAL", "PROD", "STAGE", "TEST"], window.GetVisualDescendants().OfType<EnvironmentBadge>()
+                .Where(b => b.IsEffectivelyVisible).Select(b => ((TextBlock)b.Child!).Text!).Order(StringComparer.Ordinal));
             Save(window, $"main-query-{theme}.png");
 
             // 3. Table data, then a failed reload that keeps the rows.
@@ -140,6 +148,12 @@ public class RenderTests(AvaloniaTestSession avalonia)
             var dialog = new ConnectionDialog { DataContext = dialogViewModel };
             dialog.Show();
             Save(dialog, $"dialog-{theme}.png");
+            var environments = dialog.GetVisualDescendants().OfType<ComboBox>().Last();
+            environments.SelectedIndex = 5;
+            Assert.Equal("production", dialogViewModel.SelectedEnvironment.Id);
+            environments.IsDropDownOpen = true;
+            Save(dialog, $"dialog-environment-{theme}.png");
+            environments.IsDropDownOpen = false;
             dialog.Close();
 
             // 5. Backup and restore dialogs, the second with a restore error.
