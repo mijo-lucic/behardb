@@ -25,6 +25,7 @@ public sealed partial class TableDataTabViewModel : TabViewModel
     private IReadOnlyList<ForeignKey> _foreignKeys = [];
     private readonly string? _linkFilter;
     private bool _isSaving;
+    private ResultRow? _invalidJsonRow;
     private CancellationTokenSource _cancel = new();
     private long _offset;
     private RowSource _shown = new(null, null, null);
@@ -414,9 +415,23 @@ public sealed partial class TableDataTabViewModel : TabViewModel
     private async Task<bool> TrySaveAsync(TableEdits edits)
     {
         var changes = edits.GetChanges();
+        _invalidJsonRow = null;
         foreach (var (row, _) in changes)
         {
             row.HasFailed = false;
+        }
+        // Inline edits can reach the table without opening the JSON editor.
+        foreach (var (row, _) in changes)
+        {
+            if (edits.JsonError(row) is { } error)
+            {
+                _invalidJsonRow = row;
+                row.HasFailed = true;
+                ErrorText = error;
+                StatusText = "Fix the highlighted row before saving. Nothing was saved.";
+                Data?.ShowRow?.Invoke(row, null);
+                return false;
+            }
         }
 
         _cancel = new CancellationTokenSource();
@@ -470,6 +485,12 @@ public sealed partial class TableDataTabViewModel : TabViewModel
 
     private void OnEditsChanged()
     {
+        if (_invalidJsonRow is { } row && (!row.HasFailed || Data?.Rows.Contains(row) != true))
+        {
+            _invalidJsonRow = null;
+            ErrorText = "";
+            StatusText = _pageStatus;
+        }
         int count = Edits?.ChangeCount ?? 0;
         ChangesText = count == 0 ? "" : $"{RowCount(count)} not saved";
         HasUnsavedChanges = count > 0 || Edits is { HasOpenEdit: true };

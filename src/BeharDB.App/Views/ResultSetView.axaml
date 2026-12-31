@@ -17,6 +17,10 @@
         <DataGrid.Resources>
             <!-- The header draws its own sort arrow, so it needs no room for that of the package. -->
             <x:Double x:Key="DataGridSortIconMinWidth">0</x:Double>
+            <!-- Fit the check and its glyph within a 24-pixel row. -->
+            <x:Double x:Key="CheckBoxMinHeight">24</x:Double>
+            <x:Double x:Key="CheckBoxSize">16</x:Double>
+            <x:Double x:Key="CheckBoxGlyphSize">10</x:Double>
         </DataGrid.Resources>
     </DataGrid>
 

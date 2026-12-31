@@ -16,7 +16,7 @@ public partial class QueryTabView : UserControl, ITabView
     {
         InitializeComponent();
 
-        SqlHighlighting.Install(Editor);
+        EditorHighlighting.Install(Editor, "sql");
         AttachedToVisualTree += (_, _) => AttachCompletion();
         DetachedFromVisualTree += (_, _) => DetachCompletion();
 

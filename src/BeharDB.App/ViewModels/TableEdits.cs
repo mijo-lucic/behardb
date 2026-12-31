@@ -112,10 +112,46 @@ public sealed class TableEdits
 
     /// <summary>
     /// Takes over the text of a cell editor in which something was typed. An empty text means NULL
-    /// in a column whose type has no empty value.
+    /// in a column whose type has no empty value. Keep empty JSON for validation so a blank
+    /// document cannot silently replace a value with SQL NULL.
     /// </summary>
     public void SetText(ResultRow row, int column, string text) =>
-        Set(row, column, text.Length == 0 && !_dialect.AcceptsEmptyText(_columns[column]) ? null : text);
+        Set(row, column, text.Length == 0 && !JsonCell.IsJson(_columns[column]) && !_dialect.AcceptsEmptyText(_columns[column]) ? null : text);
+
+    internal string? JsonError(ResultRow row)
+    {
+        if (!row.IsDeleted && row.HasEdits)
+        {
+            for (int i = 0; i < _columns.Count; i++)
+            {
+                if (row.EditOf(i)?.Text is { } text && JsonCell.IsJson(_columns[i]) && JsonCell.Validate(text) is { } error)
+                {
+                    return $"Column {_columns[i].Name}. {error.Message}";
+                }
+            }
+        }
+        return null;
+    }
+
+    public void SetBoolean(ResultRow row, int column, bool value)
+    {
+        if (_dialect.FormatForEdit(_columns[column], value) is { } text)
+        {
+            Set(row, column, text);
+        }
+    }
+
+    public void SetDate(ResultRow row, int column, DateOnly date)
+    {
+        // The provider's original text may include midnight even for a date column.
+        bool original = row.Loaded[column] switch
+        {
+            DateOnly day => day == date,
+            DateTime time => DateOnly.FromDateTime(time) == date,
+            _ => false,
+        };
+        Set(row, column, original ? LoadedText(row, column) : date.ToString("O", System.Globalization.CultureInfo.InvariantCulture));
+    }
 
     public bool CanSetNull(ResultRow row, int column) =>
         WhyReadOnly(row, column) is null && _details[column] is { IsNullable: true };

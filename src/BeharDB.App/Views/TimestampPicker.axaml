@@ -1,0 +1,18 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="BeharDB.App.Views.TimestampPicker">
+    <StackPanel Spacing="10">
+        <Calendar Name="Day" AutomationProperties.Name="Date" />
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+            <TextBlock Name="TimeLabel" Text="Time" VerticalAlignment="Center" />
+            <TimePicker Name="Clock" Grid.Column="1" ClockIdentifier="24HourClock" UseSeconds="True"
+                        HorizontalAlignment="Stretch" AutomationProperties.Name="Time" />
+        </Grid>
+        <TextBlock Name="Preview" FontFamily="Cascadia Mono,Consolas,monospace" FontSize="12"
+                   Foreground="{DynamicResource BeharTextMutedBrush}" TextWrapping="Wrap" MaxWidth="296" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button Name="Cancel" Content="Cancel" />
+            <Button Name="Apply" Content="Apply" Classes="accent" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>
