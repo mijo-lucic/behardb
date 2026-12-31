@@ -43,6 +43,9 @@ public partial class TreeNodeViewModel : ViewModelBase
     /// <summary>Mark the node as read-only. Like the environment, only on the connection itself.</summary>
     public virtual bool IsReadOnly => false;
 
+    /// <summary>True for a saved connection, which the tree marks with a plug instead of a badge.</summary>
+    public virtual bool IsConnection => false;
+
     public ObservableCollection<TreeNodeViewModel> Children { get; } = [];
 
     [ObservableProperty]
@@ -116,13 +119,19 @@ public partial class TreeNodeViewModel : ViewModelBase
     }
 }
 
-/// <summary>A node that opens a session to one database when expanded and lists its top-level objects.</summary>
+/// <summary>
+/// A node that opens a session to one database when expanded and lists its top-level objects.
+/// A session left unused for a while is closed, and opened again when the tree or a query tab needs it.
+/// </summary>
 public abstract partial class SessionNodeViewModel : TreeNodeViewModel
 {
     private IDbSession? _session;
+    private Task<IDbSession>? _opening;
+    private int _idleSweeps;
+    private bool _closedForIdle;
 
-    protected SessionNodeViewModel(string title, string displayName, ConnectionProfile profile, ConnectionManager manager, Action<string> status)
-        : base(title, "DB", expandable: true)
+    protected SessionNodeViewModel(string title, string displayName, string badge, ConnectionProfile profile, ConnectionManager manager, Action<string> status)
+        : base(title, badge, expandable: true)
     {
         DisplayName = displayName;
         Profile = profile;
@@ -142,26 +151,96 @@ public abstract partial class SessionNodeViewModel : TreeNodeViewModel
 
     public virtual bool IsConnected => _session is not null;
 
-    internal ICompletionMetadata? CompletionMetadata => _session?.Metadata as ICompletionMetadata;
+    /// <summary>
+    /// The catalog for suggestions in a query tab, only while connected. Asked for after the session
+    /// was closed for being idle, it connects again in the background for the suggestions that follow.
+    /// </summary>
+    internal ICompletionMetadata? CompletionMetadata
+    {
+        get
+        {
+            if (_session is { } session)
+            {
+                _idleSweeps = 0;
+                return session.Metadata as ICompletionMetadata;
+            }
+            if (_closedForIdle)
+            {
+                _ = ReopenForCompletionAsync();
+            }
+            return null;
+        }
+    }
+
     internal event Action? CatalogChanged;
     internal void InvalidateCatalog() => CatalogChanged?.Invoke();
 
     protected override async Task<IReadOnlyList<TreeNodeViewModel>> LoadChildrenAsync()
     {
-        if (_session is null)
-        {
-            Status($"Connecting to {DisplayName}…");
-            _session = await Manager.OpenSessionAsync(Profile);
-            OnPropertyChanged(nameof(IsConnected));
-            Status($"Connected to {DisplayName}.");
-        }
-
-        var metadata = _session.Metadata;
+        var metadata = await GetMetadataAsync();
         var nodes = await metadata.GetChildrenAsync(null);
-        return nodes.Select(TreeNodeViewModel (n) => new ObjectNodeViewModel(n, metadata, Status)).ToList();
+        return nodes.Select(TreeNodeViewModel (n) => new ObjectNodeViewModel(n, GetMetadataAsync, Status)).ToList();
     }
 
     protected override void OnLoadFailed(Exception ex) => Status($"{DisplayName}: {ex.Message}");
+
+    /// <summary>The session's metadata, connecting first when the session is not open.</summary>
+    private async Task<IMetadataReader> GetMetadataAsync()
+    {
+        if (_session is { } session)
+        {
+            _idleSweeps = 0;
+            return session.Metadata;
+        }
+        // Share a connect that is still running, so two expanding nodes open one session.
+        if (_opening is not { IsCompleted: false })
+        {
+            _opening = OpenAsync();
+        }
+        return (await _opening).Metadata;
+    }
+
+    private async Task<IDbSession> OpenAsync()
+    {
+        Status($"Connecting to {DisplayName}…");
+        var session = await Manager.OpenSessionAsync(Profile);
+        _session = session;
+        _idleSweeps = 0;
+        _closedForIdle = false;
+        OnPropertyChanged(nameof(IsConnected));
+        Status($"Connected to {DisplayName}.");
+        return session;
+    }
+
+    private async Task ReopenForCompletionAsync()
+    {
+        try
+        {
+            await GetMetadataAsync();
+        }
+        catch (Exception ex)
+        {
+            // Leave it to the tree: one failure is enough, not one for every key typed.
+            _closedForIdle = false;
+            Status($"{DisplayName}: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Counts one more sweep in which the session was not used, and closes it once it has gone unused
+    /// for the given number of sweeps. The tree stays as it is: what needs the session opens it again.
+    /// Returns true when it closed the session.
+    /// </summary>
+    internal async Task<bool> CloseIfIdleAsync(int sweepsAllowed)
+    {
+        if (_session is null || ++_idleSweeps < sweepsAllowed)
+        {
+            return false;
+        }
+        _closedForIdle = true;
+        await CloseSessionAsync();
+        return true;
+    }
 
     /// <summary>Closes the session and collapses the node; expanding it connects again.</summary>
     public async Task DisconnectAsync()
@@ -177,7 +256,13 @@ public abstract partial class SessionNodeViewModel : TreeNodeViewModel
     }
 
     /// <summary>Closes what is open, without a word in the status bar.</summary>
-    public virtual async Task CloseAsync()
+    public virtual Task CloseAsync()
+    {
+        _closedForIdle = false;
+        return CloseSessionAsync();
+    }
+
+    private async Task CloseSessionAsync()
     {
         InvalidateCatalog();
         if (_session is { } session)
@@ -198,9 +283,11 @@ public sealed partial class ConnectionNodeViewModel : SessionNodeViewModel
     private bool _listed;
 
     public ConnectionNodeViewModel(ConnectionProfile profile, ConnectionManager manager, Action<string> status)
-        : base(profile.Name, profile.Name, profile, manager, status)
+        : base(profile.Name, profile.Name, "", profile, manager, status)
     {
     }
+
+    public override bool IsConnection => true;
 
     public override ConnectionEnvironment ConnectionEnvironment => ConnectionEnvironment.Find(Profile.Environment);
 
@@ -267,7 +354,7 @@ public sealed partial class ConnectionNodeViewModel : SessionNodeViewModel
 public sealed partial class DatabaseNodeViewModel : SessionNodeViewModel
 {
     public DatabaseNodeViewModel(ConnectionProfile profile, string connectionName, ConnectionManager manager, Action<string> status)
-        : base(profile.Database ?? "", $"{profile.Database} on {connectionName}", profile, manager, status)
+        : base(profile.Database ?? "", $"{profile.Database} on {connectionName}", "DB", profile, manager, status)
     {
     }
 
@@ -277,10 +364,11 @@ public sealed partial class DatabaseNodeViewModel : SessionNodeViewModel
 /// <summary>A database object such as a schema or table.</summary>
 public sealed class ObjectNodeViewModel : TreeNodeViewModel
 {
-    private readonly IMetadataReader _metadata;
+    private readonly Func<Task<IMetadataReader>> _metadata;
     private readonly Action<string> _status;
 
-    public ObjectNodeViewModel(DbObjectNode node, IMetadataReader metadata, Action<string> status)
+    /// <param name="metadata">Gets the metadata of the node's session, connecting again when it was closed.</param>
+    public ObjectNodeViewModel(DbObjectNode node, Func<Task<IMetadataReader>> metadata, Action<string> status)
         : base(node.Name, BadgeFor(node.Kind), node.HasChildren)
     {
         Node = node;
@@ -295,7 +383,7 @@ public sealed class ObjectNodeViewModel : TreeNodeViewModel
 
     protected override async Task<IReadOnlyList<TreeNodeViewModel>> LoadChildrenAsync()
     {
-        var nodes = await _metadata.GetChildrenAsync(Node);
+        var nodes = await (await _metadata()).GetChildrenAsync(Node);
         return nodes.Select(TreeNodeViewModel (n) => new ObjectNodeViewModel(n, _metadata, _status)).ToList();
     }
 

@@ -26,6 +26,8 @@ public static class ReleaseNotes
             "Go from a foreign key to the row it refers to: click the arrow in the cell, or press Ctrl+G.",
             "When a connection's name does not say which environment it is, a backup file is named after the environment marked on the connection, such as PROD.",
             "Going back to the tab of a table no longer shows an empty grid after one with fewer columns.",
+            "A plug marks a connection in the tree, so it stands apart from the databases under it.",
+            "The tree closes a connection it has not used for 15 minutes, and connects again when you need it. Query tabs keep their own connections.",
         ]),
         new("1.4.0",
         [

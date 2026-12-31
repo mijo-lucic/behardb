@@ -31,6 +31,8 @@ public partial class App : Application
             // Look for a new version at start and then every few hours, while BeharDB runs.
             var updates = new CancellationTokenSource();
             desktop.MainWindow.Opened += (_, _) => _ = main.Update.RunPeriodicChecksAsync(UpdateInterval, updates.Token);
+            // Close what the tree has left open and unused; see MainViewModel.IdleConnectionLimit.
+            desktop.MainWindow.Opened += (_, _) => _ = main.RunIdleSweepsAsync(updates.Token);
             desktop.ShutdownRequested += (_, _) => updates.Cancel();
         }
 
