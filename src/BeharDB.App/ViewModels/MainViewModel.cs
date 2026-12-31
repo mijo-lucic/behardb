@@ -105,6 +105,10 @@ public partial class MainViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(NewQueryCommand))]
     [NotifyCanExecuteChangedFor(nameof(OpenSqlFileCommand))]
     [NotifyCanExecuteChangedFor(nameof(OpenTableDataCommand))]
+    [NotifyCanExecuteChangedFor(nameof(OpenDesignCommand))]
+    [NotifyCanExecuteChangedFor(nameof(NewTableCommand))]
+    [NotifyPropertyChangedFor(nameof(CanOpenDesign))]
+    [NotifyPropertyChangedFor(nameof(CanNewTable))]
     [NotifyCanExecuteChangedFor(nameof(BackupCommand))]
     [NotifyCanExecuteChangedFor(nameof(RestoreCommand))]
     [NotifyCanExecuteChangedFor(nameof(DeleteDatabaseCommand))]
@@ -282,6 +286,10 @@ public partial class MainViewModel : ViewModelBase
         if (tab is TableDataTabViewModel table)
         {
             table.OpenLink = link => OpenLinkedRow(table.Profile, link);
+            table.DesignBusy = () => Tabs.OfType<TableDesignTabViewModel>().Any(design =>
+                design.IsApplying && Matches(table, design));
+            if (table.Table is { Kind: DbObjectKind.Table, Schema: { } schema } && SupportsDesign(table.Profile))
+                table.OpenDesign = () => ShowDesign(table.Profile, schema, table.Table.Name);
         }
         Tabs.Add(tab);
         SelectedTab = tab;
@@ -313,6 +321,11 @@ public partial class MainViewModel : ViewModelBase
     /// <summary>Asks once for all tabs with unsaved changes. Returns true when the window may close.</summary>
     public async Task<bool> ConfirmExitAsync()
     {
+        if (Tabs.OfType<TableDesignTabViewModel>().Any(t => t.IsApplying))
+        {
+            StatusText = "Wait for table changes to finish before closing.";
+            return false;
+        }
         string names = string.Join(", ", Tabs.Where(t => t.HasUnsavedChanges).Select(t => t.Title));
         return names.Length == 0
             || (Confirm is not null && await Confirm($"Close BeharDB and lose the unsaved changes in {names}?"));

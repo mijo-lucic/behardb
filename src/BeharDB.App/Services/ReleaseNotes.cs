@@ -23,6 +23,7 @@ public static class ReleaseNotes
     [
         new(null,
         [
+            "Right-click a schema to create a table, or choose Design table on an existing table to inspect its constraints, add columns or rename them. Review the SQL before applying.",
             "Go from a foreign key to the row it refers to: click the arrow in the cell, or press Ctrl+G.",
             "Edit a table's booleans with a check box or Space, and pick a date or timestamp with Alt+Down. Timestamps keep their offset and fractions of a second.",
             "View JSON in a window of its own: press Alt+Down in a JSON cell. In edit mode you can change it there, and BeharDB checks that it is valid JSON before it is saved.",

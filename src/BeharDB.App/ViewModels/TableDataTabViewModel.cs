@@ -64,6 +64,25 @@ public sealed partial class TableDataTabViewModel : TabViewModel
     /// <summary>Set by the main window: shows the row that a foreign key refers to.</summary>
     public Action<TableLink>? OpenLink { get; set; }
 
+    internal Func<bool>? DesignBusy { get; set; }
+    internal Action? OpenDesign { get; set; }
+    public bool HasDesigner => OpenDesign != null;
+
+    [RelayCommand]
+    private void Design() => OpenDesign?.Invoke();
+
+    private int _structureRevision;
+
+    internal void StructureChanged()
+    {
+        _structureRevision++;
+        _primaryKey = null;
+        const string message = "The table design changed. Refresh to reload columns and keys.";
+        if (Edits != null) Edits.LockReason = message;
+        StatusText = message;
+        NotifyEditCommandsChanged();
+    }
+
     /// <summary>True when the rows are those of the table that match exactly this condition.</summary>
     public bool ShowsFilter(string filter) => _shown.Sql is null && _shown.Filter == filter;
 
@@ -351,6 +370,11 @@ public sealed partial class TableDataTabViewModel : TabViewModel
     [RelayCommand(CanExecute = nameof(CanSave))]
     private async Task SaveAsync()
     {
+        if (DesignBusy?.Invoke() == true)
+        {
+            StatusText = "Wait for the table design to finish applying.";
+            return;
+        }
         Data?.FinishCellEdit?.Invoke();
         if (Edits is not { HasChanges: true } edits)
         {
@@ -547,6 +571,7 @@ public sealed partial class TableDataTabViewModel : TabViewModel
 
     private async Task LoadPageAsync(long offset, RowSource source)
     {
+        int revision = _structureRevision;
         _cancel = new CancellationTokenSource();
         var ct = _cancel.Token;
         IsRunning = true;
@@ -568,6 +593,7 @@ public sealed partial class TableDataTabViewModel : TabViewModel
             }
             ct.ThrowIfCancellationRequested();
 
+            if (_structureRevision != revision) return;
             var dialect = Dialect;
             var request = new TablePageRequest(Table.Schema, Table.Name)
             {
@@ -579,6 +605,7 @@ public sealed partial class TableDataTabViewModel : TabViewModel
             };
             // Rows are read on a worker thread; only the finished page crosses to the UI thread.
             var page = await Task.Run(() => TableDataReader.ReadPageAsync(session, dialect, request), CancellationToken.None);
+            if (_structureRevision != revision) return;
 
             // Only now: after a failure the old rows stay, and so do their position, order and filter.
             var previous = _shown;
@@ -610,6 +637,7 @@ public sealed partial class TableDataTabViewModel : TabViewModel
         }
         finally
         {
+            if (_structureRevision != revision) _primaryKey = null;
             IsRunning = false;
         }
     }

@@ -26,6 +26,7 @@ public partial class HelpDialog : Window
         new("Open SQL file", "Ctrl+O"),
         new("Save SQL file", "Ctrl+S (in a query)"),
         new("View table data", "Enter or double-click (in the tree)"),
+        new("Review table design SQL", "Ctrl+S or F5 (in table design)"),
         new("Reload table data", "F5"),
         new("Sort table data", "Click a column header"),
         new("Filter table data", "Enter (in the filter box)"),
