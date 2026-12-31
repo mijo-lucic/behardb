@@ -82,6 +82,14 @@ public partial class MainWindow : Window
             vm.FocusSelectedTab = FocusSelectedTab;
             vm.PickSqlFile = PickSqlFileAsync;
             vm.PickSaveSqlFile = PickSaveSqlFileAsync;
+            if (vm.SavedData is { } savedData)
+            {
+                savedData.Exit = () =>
+                {
+                    _mayClose = true;
+                    Close();
+                };
+            }
         }
 
         if (_connectionsOf is not null)
@@ -140,7 +148,8 @@ public partial class MainWindow : Window
 
     private Task ShowKeyboardShortcutsAsync() => ShowFittedDialogAsync<object?>(new HelpDialog());
 
-    private async void OnAboutClick(object? sender, RoutedEventArgs e) => await ShowFittedDialogAsync<object?>(new AboutDialog());
+    private async void OnAboutClick(object? sender, RoutedEventArgs e) =>
+        await ShowFittedDialogAsync<object?>(new AboutDialog { DataContext = (DataContext as MainViewModel)?.SavedData });
 
     private Task<TResult> ShowFittedDialogAsync<TResult>(Window dialog)
     {

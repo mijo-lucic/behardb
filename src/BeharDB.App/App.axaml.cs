@@ -23,9 +23,13 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            var appearance = new AppearanceViewModel(CreateSettingsStore(), (mode, scheme) => AppTheme.Apply(this, mode, scheme));
+            var settings = CreateSettingsStore();
+            var appearance = new AppearanceViewModel(settings, (mode, scheme) => AppTheme.Apply(this, mode, scheme));
             appearance.ApplySaved();
-            var main = new MainViewModel(CreateConnectionManager(), CreateUpdater(), appearance);
+            var manager = CreateConnectionManager();
+            // Uninstalling on Windows asks about the saved data; elsewhere a notice says once that it stays.
+            var savedData = new SavedDataViewModel(manager, settings, AppPaths.DataDirectory, noticeApplies: !OperatingSystem.IsWindows());
+            var main = new MainViewModel(manager, CreateUpdater(), appearance, savedData);
             desktop.MainWindow = new MainWindow { DataContext = main };
 
             // Look for a new version at start and then every few hours, while BeharDB runs.

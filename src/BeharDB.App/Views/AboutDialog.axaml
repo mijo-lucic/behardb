@@ -1,6 +1,8 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:BeharDB.App.ViewModels"
         x:Class="BeharDB.App.Views.AboutDialog"
+        x:DataType="vm:SavedDataViewModel"
         Icon="/Assets/behardb.ico"
         Background="{DynamicResource BeharSurfaceRaisedBrush}"
         Width="360" SizeToContent="Height" CanResize="False"
@@ -21,6 +23,12 @@
                 </StackPanel>
             </StackPanel>
         </Grid>
+        <!-- Removing the app leaves this behind on macOS and Linux, so it says where, and deletes it on request. -->
+        <StackPanel Spacing="8" IsVisible="{Binding $parent[Window].DataContext, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <TextBlock Text="{Binding AboutText}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource BeharTextMutedBrush}" />
+            <Button Content="Delete saved data…" Click="OnDeleteSavedDataClick"
+                    ToolTip.Tip="Deletes every saved connection, its password and your settings, and closes BeharDB." />
+        </StackPanel>
         <Button Content="Close" HorizontalAlignment="Right" Click="OnCloseClick" IsDefault="True" IsCancel="True" />
     </StackPanel>
 

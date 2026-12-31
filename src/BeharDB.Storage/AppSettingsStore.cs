@@ -5,7 +5,8 @@ namespace BeharDB.Storage;
 /// <summary>Preferences of the app itself, kept apart from connections.</summary>
 /// <param name="Theme">system (follow the system setting), light or dark.</param>
 /// <param name="ColorScheme">The id of a colour scheme, such as behar or ocean.</param>
-public sealed record AppSettings(string Theme = "system", string ColorScheme = "behar");
+/// <param name="SavedDataNoticeSeen">True once the user has read where BeharDB keeps its data, on a system that does not ask at uninstall.</param>
+public sealed record AppSettings(string Theme = "system", string ColorScheme = "behar", bool SavedDataNoticeSeen = false);
 
 public interface IAppSettingsStore
 {

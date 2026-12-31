@@ -1,5 +1,6 @@
 using Avalonia;
 using System;
+using BeharDB.App.Services;
 using Velopack;
 
 namespace BeharDB.App;
@@ -14,7 +15,13 @@ sealed class Program
     {
         // First of all: the installer and updater start BeharDB with their own arguments, which this handles
         // and then exits. It also installs an update that was downloaded but not yet installed.
-        VelopackApp.Build().Run();
+        var velopack = VelopackApp.Build();
+        if (OperatingSystem.IsWindows())
+        {
+            // Only Windows has an uninstaller that runs BeharDB: ask there what to do with the saved connections.
+            velopack.OnBeforeUninstallFastCallback(UninstallCleanup.AskAboutSavedData);
+        }
+        velopack.Run();
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
 
