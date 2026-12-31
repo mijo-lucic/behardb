@@ -24,6 +24,8 @@ public static class ReleaseNotes
         new(null,
         [
             "Go from a foreign key to the row it refers to: click the arrow in the cell, or press Ctrl+G.",
+            "Edit a table's booleans with a check box or Space, and pick a date or timestamp with Alt+Down. Timestamps keep their offset and fractions of a second.",
+            "View JSON in a window of its own: press Alt+Down in a JSON cell. In edit mode you can change it there, and BeharDB checks that it is valid JSON before it is saved.",
             "When a connection's name does not say which environment it is, a backup file is named after the environment marked on the connection, such as PROD.",
             "Going back to the tab of a table no longer shows an empty grid after one with fewer columns.",
             "A plug marks a connection in the tree, so it stands apart from the databases under it.",
