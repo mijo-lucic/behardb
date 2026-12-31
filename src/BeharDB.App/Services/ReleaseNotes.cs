@@ -21,6 +21,10 @@ public static class ReleaseNotes
     /// <summary>The newest first.</summary>
     public static IReadOnlyList<ReleaseNote> All { get; } =
     [
+        new(null,
+        [
+            "See a schema as an ER diagram: right-click it and choose ER diagram. Its tables show their columns and keys, with a line for each foreign key. Drag tables to arrange them, zoom with Ctrl and the mouse wheel, and save the diagram as a picture.",
+        ]),
         new("1.6.0",
         [
             "Design tables: right-click a schema to create one, or a table to change its columns, keys, checks, name, schema and owner. You review the SQL before anything happens.",

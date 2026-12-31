@@ -252,6 +252,54 @@ public class RenderTests(AvaloniaTestSession avalonia)
         public void ApplyAndRestart() { }
     }
 
+    [Theory]
+    [InlineData("light")]
+    [InlineData("dark")]
+    public async Task Er_diagram_renders_in_both_themes(string theme)
+    {
+        Directory.CreateDirectory(OutputDirectory);
+        await avalonia.Session.Dispatch(async () =>
+        {
+            Application.Current!.RequestedThemeVariant = theme == "dark" ? ThemeVariant.Dark : ThemeVariant.Light;
+            var provider = new FakeDatabaseProvider { Capabilities = ProviderCapabilities.Schemas | ProviderCapabilities.Diagrams };
+            provider.Tree[""] = [new DbObjectNode(DbObjectKind.Schema, "shop", HasChildren: true)];
+            provider.Diagrams["shop"] = ErDiagramTests.Shop;
+            var manager = new ConnectionManager(new ProviderRegistry([provider]), new InMemoryProfileStore(), new InMemorySecretStore());
+            manager.Save(new ConnectionProfile { Name = "Shop", ProviderId = "fake", Environment = "dev" });
+
+            var main = new MainViewModel(manager);
+            var window = new MainWindow { DataContext = main, Width = 1280, Height = 760 };
+            window.Show();
+            var connection = (ConnectionNodeViewModel)main.Connections[0];
+            connection.IsExpanded = true;
+            await connection.EnsureLoadedAsync();
+            main.SelectedNode = connection.Children[0];
+            main.OpenErDiagramCommand.Execute(null);
+            var tab = Assert.IsType<ErDiagramTabViewModel>(main.SelectedTab);
+            await tab.ReloadCommand.ExecutionTask!;
+            Dispatcher.UIThread.RunJobs();
+
+            var canvas = window.GetVisualDescendants().OfType<ErDiagramCanvas>().Single();
+            canvas.FitToView();
+            var places = canvas.Places;
+            Assert.Equal(6, places.Count); // five tables and the table of another schema
+            Assert.True(places["customers"].Right < places["orders"].Left);
+            Assert.True(places["orders"].Right < places["order_lines"].Left);
+            Assert.True(places["settings"].Top >= places.Where(p => p.Key != "settings").Max(p => p.Value.Bottom));
+            Save(window, $"er-diagram-{theme}.png");
+
+            // Reading again keeps where the tables were put.
+            var moved = places["settings"];
+            await tab.ReloadCommand.ExecuteAsync(null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(moved, canvas.Places["settings"]);
+
+            string image = Path.Combine(OutputDirectory, $"er-diagram-image-{theme}.png");
+            canvas.SaveImage(image);
+            Assert.True(new FileInfo(image).Length > 1000);
+        }, CancellationToken.None);
+    }
+
     private static void Save(Window window, string fileName)
     {
         Dispatcher.UIThread.RunJobs();

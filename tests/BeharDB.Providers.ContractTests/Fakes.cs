@@ -11,7 +11,13 @@ public sealed class FakeDatabaseProvider(string id = "fake") : IDatabaseProvider
 {
     public string Id => id;
     public string DisplayName => "Fake";
-    public ProviderCapabilities Capabilities => ProviderCapabilities.Schemas;
+    public ProviderCapabilities Capabilities { get; set; } = ProviderCapabilities.Schemas;
+
+    /// <summary>What a diagram of each schema shows; a schema not here has no tables.</summary>
+    public Dictionary<string, SchemaDiagram> Diagrams { get; } = [];
+
+    /// <summary>When set, reading a diagram waits for it, so a test can act while it loads.</summary>
+    public Task? DiagramGate { get; set; }
     public ISqlDialect Dialect { get; set; } = new FakeDialect();
 
     /// <summary>
@@ -167,8 +173,21 @@ public sealed class FakeDatabaseProvider(string id = "fake") : IDatabaseProvider
         return Task.CompletedTask;
     }
 
-    private sealed class Session(FakeDatabaseProvider owner) : IDbSession, ICompletionMetadata, IQueryExecutor, ITableWriter
+    private sealed class Session(FakeDatabaseProvider owner) : IDbSession, ICompletionMetadata, IDiagramMetadata, IQueryExecutor, ITableWriter
     {
+        public async Task<SchemaDiagram> GetSchemaDiagramAsync(string schema, CancellationToken ct = default)
+        {
+            if (owner.DiagramGate is not null)
+            {
+                await owner.DiagramGate.WaitAsync(ct);
+            }
+            if (owner.FailWith is not null)
+            {
+                throw owner.FailWith;
+            }
+            return owner.Diagrams.GetValueOrDefault(schema) ?? new SchemaDiagram(schema, [], []);
+        }
+
         private CancellationTokenSource _cancel = new();
 
         public IQueryExecutor Queries => this;

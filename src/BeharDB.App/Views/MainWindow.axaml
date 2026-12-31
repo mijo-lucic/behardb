@@ -200,6 +200,7 @@
                                   IsVisible="{Binding HasSelectedConnection}" />
                         <Separator IsVisible="{Binding HasSelectedConnection}" />
                         <MenuItem Header="New table…" Command="{Binding NewTableCommand}" IsVisible="{Binding CanNewTable}" />
+                        <MenuItem Header="ER diagram" Command="{Binding OpenErDiagramCommand}" IsVisible="{Binding CanOpenErDiagram}" />
                         <MenuItem Header="Design table…" Command="{Binding OpenDesignCommand}" IsVisible="{Binding CanOpenDesign}" />
                         <MenuItem Header="Drop table…" Command="{Binding DropTableCommand}" IsVisible="{Binding CanDropTable}" />
                         <MenuItem Header="View data" Command="{Binding OpenTableDataCommand}" IsVisible="{Binding IsTableSelected}"
@@ -306,6 +307,9 @@
                 <TabControl.DataTemplates>
                     <DataTemplate DataType="vm:TableDesignTabViewModel">
                         <views:TableDesignTabView />
+                    </DataTemplate>
+                    <DataTemplate DataType="vm:ErDiagramTabViewModel">
+                        <views:ErDiagramTabView />
                     </DataTemplate>
                     <DataTemplate DataType="vm:HomeTabViewModel">
                         <views:HomeView DataContext="{Binding Main}" />

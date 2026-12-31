@@ -14,7 +14,8 @@ public sealed partial class PostgreSqlProvider : IDatabaseProvider, IBackupProvi
         | ProviderCapabilities.MultipleDatabases
         | ProviderCapabilities.ServerSideCancel
         | ProviderCapabilities.Sequences
-        | ProviderCapabilities.Explain;
+        | ProviderCapabilities.Explain
+        | ProviderCapabilities.Diagrams;
 
     public ISqlDialect Dialect => PostgreSqlDialect.Instance;
 

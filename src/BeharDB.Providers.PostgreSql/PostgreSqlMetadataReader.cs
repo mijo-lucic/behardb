@@ -8,7 +8,7 @@ namespace BeharDB.Providers.PostgreSql;
 /// so browsing works while a query runs on the session connection. Keys and columns are read
 /// on the session connection, so that a tab showing a table needs only that one.
 /// </summary>
-internal sealed class PostgreSqlMetadataReader : ICompletionMetadata
+internal sealed class PostgreSqlMetadataReader : ICompletionMetadata, IDiagramMetadata
 {
     private const string SchemasSql = """
         select nspname
@@ -82,6 +82,38 @@ internal sealed class PostgreSqlMetadataReader : ICompletionMetadata
                           where parent.oid = con.conparentid and parent.conrelid = con.conrelid)
         group by con.oid, con.conname, fn.nspname, fc.relname
         order by con.conname
+        """;
+
+    // Ordinary and partitioned tables; a partition is drawn as the table it belongs to.
+    private const string DiagramColumnsSql = """
+        select c.relname::text, a.attname::text, pg_catalog.format_type(a.atttypid, a.atttypmod), not a.attnotnull,
+               coalesce(a.attnum = any(pk.conkey), false)
+        from pg_catalog.pg_class c
+        join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+        left join pg_catalog.pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
+        left join pg_catalog.pg_constraint pk on pk.conrelid = c.oid and pk.contype = 'p'
+        where n.nspname = $1 and c.relkind in ('r', 'p') and not c.relispartition
+        order by c.relname, a.attnum
+        """;
+
+    // As for one table: the copies of a key to a partitioned table that its partitions get are left out.
+    private const string DiagramReferencesSql = """
+        select con.conname::text, c.relname::text, fn.nspname::text, fc.relname::text,
+               array_agg(a.attname::text order by k.ord),
+               array_agg(fa.attname::text order by k.ord)
+        from pg_catalog.pg_constraint con
+        join pg_catalog.pg_class c on c.oid = con.conrelid
+        join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+        join pg_catalog.pg_class fc on fc.oid = con.confrelid
+        join pg_catalog.pg_namespace fn on fn.oid = fc.relnamespace
+        cross join lateral unnest(con.conkey, con.confkey) with ordinality k(attnum, fattnum, ord)
+        join pg_catalog.pg_attribute a on a.attrelid = con.conrelid and a.attnum = k.attnum
+        join pg_catalog.pg_attribute fa on fa.attrelid = con.confrelid and fa.attnum = k.fattnum
+        where con.contype = 'f' and n.nspname = $1 and not c.relispartition
+          and not exists (select from pg_catalog.pg_constraint parent
+                          where parent.oid = con.conparentid and parent.conrelid = con.conrelid)
+        group by con.oid, con.conname, c.relname, fn.nspname, fc.relname
+        order by c.relname, con.conname
         """;
 
     private readonly NpgsqlDataSource _dataSource;
@@ -196,6 +228,46 @@ internal sealed class PostgreSqlMetadataReader : ICompletionMetadata
                 reader.GetString(0), IsNullable: reader.GetBoolean(1), HasDefault: reader.GetBoolean(2), IsReadOnly: reader.GetBoolean(3)));
         }
         return columns;
+    }
+
+    /// <summary>On the pooled connections, like the tree, so it works while a query runs on the session.</summary>
+    public async Task<SchemaDiagram> GetSchemaDiagramAsync(string schema, CancellationToken ct = default)
+    {
+        var tables = new List<DiagramTable>();
+        await using (var command = _dataSource.CreateCommand(DiagramColumnsSql))
+        {
+            command.Parameters.Add(new NpgsqlParameter { Value = schema });
+            await using var reader = await command.ExecuteReaderAsync(ct);
+            string? table = null;
+            List<DiagramColumn> columns = [];
+            while (await reader.ReadAsync(ct))
+            {
+                string name = reader.GetString(0);
+                if (name != table)
+                {
+                    columns = [];
+                    tables.Add(new DiagramTable(name, columns));
+                    table = name;
+                }
+                if (!reader.IsDBNull(1))
+                {
+                    columns.Add(new DiagramColumn(reader.GetString(1), reader.GetString(2), reader.GetBoolean(3), reader.GetBoolean(4)));
+                }
+            }
+        }
+
+        var references = new List<DiagramReference>();
+        await using (var command = _dataSource.CreateCommand(DiagramReferencesSql))
+        {
+            command.Parameters.Add(new NpgsqlParameter { Value = schema });
+            await using var reader = await command.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
+            {
+                references.Add(new DiagramReference(reader.GetString(0), reader.GetString(1), reader.GetFieldValue<string[]>(4),
+                    reader.GetString(2), reader.GetString(3), reader.GetFieldValue<string[]>(5)));
+            }
+        }
+        return new SchemaDiagram(schema, tables, references);
     }
 
     public async Task<IReadOnlyList<ForeignKey>> GetForeignKeysAsync(DbObjectNode table, CancellationToken ct = default)

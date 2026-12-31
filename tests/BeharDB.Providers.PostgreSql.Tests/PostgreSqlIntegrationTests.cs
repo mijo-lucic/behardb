@@ -283,6 +283,45 @@ public class PostgreSqlIntegrationTests(PostgreSqlFixture fixture)
         Assert.Empty(await Keys("Target"));
     }
 
+    [Fact]
+    public async Task A_schema_is_read_whole_for_its_diagram()
+    {
+        await using var session = await fixture.OpenSessionAsync();
+        foreach (string sql in new[]
+        {
+            "drop schema if exists \"Shop Map\" cascade",
+            "drop schema if exists people cascade",
+            "create schema \"Shop Map\"",
+            "create schema people",
+            "create table people.person (id int primary key)",
+            "create table \"Shop Map\".\"Order\" (id bigint generated always as identity primary key, buyer int not null references people.person,"
+                + " note varchar(20))",
+            "create table \"Shop Map\".line (\"order\" bigint, n int, primary key (\"order\", n),"
+                + " constraint line_order foreign key (\"order\") references \"Shop Map\".\"Order\")",
+            "create table \"Shop Map\".parted (id int primary key, \"order\" bigint references \"Shop Map\".\"Order\") partition by range (id)",
+            "create table \"Shop Map\".parted_1 partition of \"Shop Map\".parted for values from (0) to (10)",
+            "create table \"Shop Map\".empty ()",
+            "create view \"Shop Map\".v as select 1 as one",
+        })
+        {
+            Assert.IsType<StatementCompleted>((await session.Queries.RunAsync(sql))[^1]);
+        }
+
+        var diagram = await Assert.IsAssignableFrom<IDiagramMetadata>(session.Metadata).GetSchemaDiagramAsync("Shop Map");
+
+        // Tables only, a partitioned one once, and one without columns too.
+        Assert.Equal(["Order", "empty", "line", "parted"], diagram.Tables.Select(t => t.Name));
+        Assert.Equal(
+            ["id bigint PK", "buyer integer", "note character varying(20) null"],
+            diagram.Tables[0].Columns.Select(c => $"{c.Name} {c.Type}{(c.IsPrimaryKey ? " PK" : "")}{(c.IsNullable ? " null" : "")}"));
+        Assert.Empty(diagram.Tables[1].Columns);
+        Assert.Equal(["order", "n"], diagram.Tables[2].Columns.Where(c => c.IsPrimaryKey).Select(c => c.Name));
+        Assert.Equal(
+            ["Order(buyer) -> people.person(id)", "line(order) -> Shop Map.Order(id)", "parted(order) -> Shop Map.Order(id)"],
+            diagram.References.Select(r => $"{r.Table}({string.Join(",", r.Columns)}) -> {r.TargetSchema}.{r.TargetTable}({string.Join(",", r.TargetColumns)})"));
+        Assert.Equal("line_order", diagram.References[1].Name);
+    }
+
     [Theory]
     [InlineData("it's; --")]
     [InlineData(@"c:\'x\")]

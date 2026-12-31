@@ -9,6 +9,9 @@ public enum ProviderCapabilities
     ServerSideCancel = 1 << 2,
     Sequences = 1 << 3,
     Explain = 1 << 4,
+
+    /// <summary>The session's metadata is an <see cref="IDiagramMetadata"/>.</summary>
+    Diagrams = 1 << 5,
 }
 
 /// <summary>
