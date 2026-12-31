@@ -9,6 +9,7 @@ using BeharDB.App.Views;
 using BeharDB.Core;
 using BeharDB.Providers.Abstractions;
 using BeharDB.Providers.ContractTests;
+using BeharDB.Storage;
 
 namespace BeharDB.App.Tests;
 
@@ -180,10 +181,20 @@ public class RenderTests(AvaloniaTestSession avalonia)
             Save(help, $"help-{theme}.png");
             help.Close();
 
-            // 7. About dialog.
-            var about = new AboutDialog();
+            // 7. About dialog, with where the saved data is and the button that deletes it.
+            const string dataFolder = "/home/you/.config/BeharDB";
+            var about = new AboutDialog { DataContext = new SavedDataViewModel(manager, new InMemoryAppSettingsStore(), dataFolder, noticeApplies: true) };
             about.Show();
             Save(about, $"about-{theme}.png");
+            Assert.Contains(about.GetVisualDescendants().OfType<Button>(), b => b.IsEffectivelyVisible && Equals(b.Content, "Delete saved data…"));
+
+            // 8. On macOS and Linux, the notice that removing the app leaves the saved data behind.
+            var noticed = new MainViewModel(manager, savedData: new SavedDataViewModel(manager, new InMemoryAppSettingsStore(), dataFolder, noticeApplies: true));
+            var noticedWindow = new MainWindow { DataContext = noticed };
+            noticedWindow.Show();
+            Save(noticedWindow, $"main-notice-{theme}.png");
+            Assert.Contains(noticedWindow.GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && t.Text == noticed.SavedData!.NoticeText);
+            noticedWindow.Close();
             // The same version as in the status bar.
             Assert.Equal($"Version {new BeharDB.App.Services.NoAppUpdater().CurrentVersion}", about.FindControl<TextBlock>("VersionLabel")!.Text);
             about.Close();

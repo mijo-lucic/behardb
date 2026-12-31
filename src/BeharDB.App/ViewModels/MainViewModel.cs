@@ -18,7 +18,8 @@ public partial class MainViewModel : ViewModelBase
 {
     private readonly ConnectionManager _manager;
 
-    public MainViewModel(ConnectionManager manager, IAppUpdater? updater = null, AppearanceViewModel? appearance = null)
+    public MainViewModel(ConnectionManager manager, IAppUpdater? updater = null, AppearanceViewModel? appearance = null,
+        SavedDataViewModel? savedData = null)
     {
         _manager = manager;
         Appearance = appearance ?? new AppearanceViewModel(new InMemoryAppSettingsStore(), (_, _) => { });
@@ -29,6 +30,13 @@ public partial class MainViewModel : ViewModelBase
             Status = text => StatusText = text,
             ConfirmRestart = ConfirmExitAsync,
         };
+        SavedData = savedData;
+        if (savedData is not null)
+        {
+            savedData.Confirm = question => Confirm?.Invoke(question) ?? Task.FromResult(false);
+            savedData.ConfirmExit = ConfirmExitAsync;
+            savedData.Status = text => StatusText = text;
+        }
         foreach (var profile in manager.GetProfiles())
         {
             Connections.Add(CreateNode(profile));
@@ -37,6 +45,9 @@ public partial class MainViewModel : ViewModelBase
     }
 
     public ObservableCollection<TreeNodeViewModel> Connections { get; } = [];
+
+    /// <summary>Where the saved data is and how to delete it; null where nothing is saved, as in most tests.</summary>
+    public SavedDataViewModel? SavedData { get; }
 
     /// <summary>How long the tree keeps a connection open when nothing uses it.</summary>
     public static readonly TimeSpan IdleConnectionLimit = TimeSpan.FromMinutes(15);

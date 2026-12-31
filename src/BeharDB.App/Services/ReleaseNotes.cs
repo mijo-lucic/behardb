@@ -23,7 +23,11 @@ public static class ReleaseNotes
     [
         new(null,
         [
-            "Right-click a schema to create a table, or choose Design table on an existing table to inspect its constraints, add columns or rename them. Review the SQL before applying.",
+            "When you uninstall BeharDB on Windows, it asks whether to delete your saved connections, their passwords and your settings as well, or keep them for a later installation.",
+            "On macOS and Linux, removing the app leaves your saved connections behind, and BeharDB now says so once. Delete saved data in About BeharDB deletes them, passwords included.",
+        ]),
+        new("1.5.0",
+        [
             "Go from a foreign key to the row it refers to: click the arrow in the cell, or press Ctrl+G.",
             "Edit a table's booleans with a check box or Space, and pick a date or timestamp with Alt+Down. Timestamps keep their offset and fractions of a second.",
             "View JSON in a window of its own: press Alt+Down in a JSON cell. In edit mode you can change it there, and BeharDB checks that it is valid JSON before it is saved.",
