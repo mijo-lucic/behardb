@@ -1,0 +1,58 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:BeharDB.App.ViewModels"
+             xmlns:views="using:BeharDB.App.Views"
+             x:Class="BeharDB.App.Views.ErDiagramTabView"
+             x:DataType="vm:ErDiagramTabViewModel">
+
+    <Grid RowDefinitions="Auto,*,Auto">
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="6" Margin="6">
+            <Button Name="Reload" Classes="action icon" Command="{Binding ReloadCommand}" AutomationProperties.Name="Reload">
+                <ToolTip.Tip>
+                    <views:ActionTip Title="Reload" Keys="F5"
+                                     Details="Reads the schema again, for tables and keys changed since. Moved tables keep their places while the tables stay the same." />
+                </ToolTip.Tip>
+                <Path Classes="icon" Data="{StaticResource IconRefresh}" />
+            </Button>
+            <Button Classes="action icon" Command="{Binding CancelCommand}" AutomationProperties.Name="Cancel">
+                <ToolTip.Tip>
+                    <views:ActionTip Title="Cancel" Keys="Esc" Details="Stops reading the schema." />
+                </ToolTip.Tip>
+                <Path Classes="icon" Data="{StaticResource IconStop}" />
+            </Button>
+            <Border Classes="separator" />
+            <Button Classes="action" Content="Fit" Click="OnFitClick"
+                    ToolTip.Tip="Shows the whole diagram." />
+            <Button Classes="action" Content="−" Click="OnZoomOutClick" AutomationProperties.Name="Zoom out"
+                    ToolTip.Tip="Zoom out. Ctrl and the mouse wheel zoom where the pointer is." />
+            <TextBlock Name="ZoomText" MinWidth="40" TextAlignment="Center" VerticalAlignment="Center" FontSize="12"
+                       Text="{Binding #Canvas.Zoom, StringFormat={}{0:P0}}" />
+            <Button Classes="action" Content="+" Click="OnZoomInClick" AutomationProperties.Name="Zoom in"
+                    ToolTip.Tip="Zoom in. Ctrl and the mouse wheel zoom where the pointer is." />
+            <Button Classes="action" Content="100%" Click="OnActualSizeClick"
+                    ToolTip.Tip="Shows the diagram at its own size." />
+            <Border Classes="separator" />
+            <Button Classes="action icon" Click="OnSaveImageClick" AutomationProperties.Name="Save image"
+                    IsEnabled="{Binding Diagram, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <ToolTip.Tip>
+                    <views:ActionTip Title="Save image…" Details="Saves the whole diagram as a PNG picture, as it is arranged now." />
+                </ToolTip.Tip>
+                <Path Classes="icon" Data="{StaticResource IconSave}" />
+            </Button>
+        </StackPanel>
+
+        <Border Grid.Row="1" BorderThickness="0,1" BorderBrush="{DynamicResource BeharBorderBrush}">
+            <views:ErDiagramCanvas Name="Canvas" Diagram="{Binding Diagram}" />
+        </Border>
+
+        <Border Grid.Row="2" Padding="8,3">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding StatusText}" FontSize="12"
+                           Foreground="{DynamicResource BeharTextMutedBrush}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="1" FontSize="12" Margin="12,0,0,0" Foreground="{DynamicResource BeharTextMutedBrush}"
+                           Text="Drag a table to move it, the background to move the view. Double-click a table for its rows." />
+            </Grid>
+        </Border>
+    </Grid>
+
+</UserControl>

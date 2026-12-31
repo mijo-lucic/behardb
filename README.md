@@ -7,6 +7,7 @@ BeharDB is a free desktop database manager for PostgreSQL on Windows, macOS and 
 ## Basic features
 
 - **[Table design](#design-a-table)** — Create tables, and change those that exist: columns with their types, defaults and comments, primary, unique and foreign keys, checks, and the table's name, schema and owner. Right-click a table and choose **Design table…** or **Drop table…**. Nothing happens until you have reviewed the SQL with `Ctrl+S` or `F5` and applied it. Read-only connections and partitioned tables allow inspection only.
+- **[ER diagram](#er-diagram)** — Right-click a schema and choose **ER diagram** to see its tables with their columns, types and keys, and a line for each foreign key.
 - **Connection profiles** — Test, save, and manage PostgreSQL connections. BeharDB stores profiles locally and keeps saved passwords where the system keeps passwords: encrypted with DPAPI for the current user on Windows, in the login keychain on macOS, and in the desktop keyring (GNOME Keyring, KWallet or another Secret Service) on Linux. A Linux system without a keyring gets a file that only your user can read, as PostgreSQL does with `.pgpass`.
 - **Environments** — Mark a connection as Local, Dev, Testing, Staging or Production in its settings. A coloured badge such as `PROD` then shows in the object browser and on every tab of that connection. It is only a label and does not restrict what you can run.
 - **Read-only connections** — Select **Read-only** in a connection's settings to only read through it. Each statement then runs in a read-only transaction of its own that is rolled back, so PostgreSQL itself refuses `INSERT`, `UPDATE`, `DELETE`, DDL and functions that write; `SET` still works for the rest of a script. Row editing, **Restore…**, **Create database…** and **Delete database…** are turned off, and **Backup…** stays available. It guards against mistakes. PostgreSQL still allows some functions with effects outside the transaction, such as `pg_terminate_backend` or `dblink`, so for a guarantee connect as a database user who may only read.
@@ -38,6 +39,16 @@ To change a table, choose **Design** in its data tab. Save or discard outstandin
 - When another session is using the table, BeharDB gives up after 5 seconds without changing anything. When another session has changed the table, it shows what is different; reload the design and make your edits again.
 
 The designer changes ordinary permanent tables in UTF-8 databases. Use the SQL editor for other types, custom expressions, indexes, exclusion constraints, computed columns and partitions.
+
+### ER diagram
+
+Right-click a schema and choose **ER diagram**. BeharDB reads the schema once and closes the connection it used, so an open diagram holds nothing on the server.
+
+- Each table lists its columns with their types. `PK` marks the primary key and `FK` the columns of a foreign key. A line runs from those columns, where it forks, to the columns they refer to, where it ends in a bar.
+- A table stands left of the tables that refer to it. Tables without foreign keys either way go below. A dashed box is a table of another schema that a foreign key refers to.
+- Drag a table to move it and the background to move the view. The mouse wheel scrolls, `Shift` with the wheel scrolls sideways, and `Ctrl` with the wheel zooms where the pointer is. **Fit** shows the whole diagram.
+- Click a table to pick out its lines, and double-click it to open its rows.
+- **Reload** (`F5`) reads the schema again; the tables keep where you put them while they stay the same. The save button stores the whole diagram as a PNG picture.
 
 ## Install
 

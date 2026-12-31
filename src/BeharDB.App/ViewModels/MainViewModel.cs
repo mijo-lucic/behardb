@@ -119,6 +119,8 @@ public partial class MainViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(OpenDesignCommand))]
     [NotifyCanExecuteChangedFor(nameof(NewTableCommand))]
     [NotifyCanExecuteChangedFor(nameof(DropTableCommand))]
+    [NotifyCanExecuteChangedFor(nameof(OpenErDiagramCommand))]
+    [NotifyPropertyChangedFor(nameof(CanOpenErDiagram))]
     [NotifyPropertyChangedFor(nameof(CanOpenDesign))]
     [NotifyPropertyChangedFor(nameof(CanDropTable))]
     [NotifyPropertyChangedFor(nameof(CanNewTable))]
