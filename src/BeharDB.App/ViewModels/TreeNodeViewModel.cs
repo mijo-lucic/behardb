@@ -46,6 +46,9 @@ public partial class TreeNodeViewModel : ViewModelBase
     /// <summary>True for a saved connection, which the tree marks with a plug instead of a badge.</summary>
     public virtual bool IsConnection => false;
 
+    /// <summary>True while the node holds a connection to the server: the tree shows its plug or badge in colour.</summary>
+    public virtual bool IsOpen => false;
+
     public ObservableCollection<TreeNodeViewModel> Children { get; } = [];
 
     [ObservableProperty]
@@ -151,6 +154,8 @@ public abstract partial class SessionNodeViewModel : TreeNodeViewModel
 
     public virtual bool IsConnected => _session is not null;
 
+    public override bool IsOpen => _session is not null;
+
     /// <summary>
     /// The catalog for suggestions in a query tab, only while connected. Asked for after the session
     /// was closed for being idle, it connects again in the background for the suggestions that follow.
@@ -208,6 +213,7 @@ public abstract partial class SessionNodeViewModel : TreeNodeViewModel
         _idleSweeps = 0;
         _closedForIdle = false;
         OnPropertyChanged(nameof(IsConnected));
+        OnPropertyChanged(nameof(IsOpen));
         Status($"Connected to {DisplayName}.");
         return session;
     }
@@ -269,6 +275,7 @@ public abstract partial class SessionNodeViewModel : TreeNodeViewModel
         {
             _session = null;
             OnPropertyChanged(nameof(IsConnected));
+            OnPropertyChanged(nameof(IsOpen));
             await session.DisposeAsync();
         }
     }
@@ -298,6 +305,9 @@ public sealed partial class ConnectionNodeViewModel : SessionNodeViewModel
 
     public override bool IsConnected => ShowsAllDatabases ? _listed : base.IsConnected;
 
+    /// <summary>Listing the databases holds no connection, so with all databases this is whether any of them is open.</summary>
+    public override bool IsOpen => ShowsAllDatabases ? Databases.Any(d => d.IsOpen) : base.IsOpen;
+
     public IEnumerable<DatabaseNodeViewModel> Databases => Children.OfType<DatabaseNodeViewModel>();
 
     protected override async Task<IReadOnlyList<TreeNodeViewModel>> LoadChildrenAsync()
@@ -314,8 +324,18 @@ public sealed partial class ConnectionNodeViewModel : SessionNodeViewModel
         _listed = true;
         OnPropertyChanged(nameof(IsConnected));
         Status($"Connected to {Profile.Name}.");
-        return names.Select(TreeNodeViewModel (name) => new DatabaseNodeViewModel(Profile with { Database = name }, Profile.Name, Manager, Status))
-            .ToList();
+        return names.Select(TreeNodeViewModel (name) =>
+        {
+            var database = new DatabaseNodeViewModel(Profile with { Database = name }, Profile.Name, Manager, Status);
+            database.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(IsOpen))
+                {
+                    OnPropertyChanged(nameof(IsOpen));
+                }
+            };
+            return database;
+        }).ToList();
     }
 
     public override async Task CloseAsync()

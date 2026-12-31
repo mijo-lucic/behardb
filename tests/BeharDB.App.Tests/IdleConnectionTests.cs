@@ -157,4 +157,43 @@ public class IdleConnectionTests
         await ExpandAsync(connection.Databases.First());
         Assert.False(connection.Databases.First().Children[0].IsConnection);
     }
+    [Fact]
+    public async Task The_plug_shows_whether_the_connection_is_open()
+    {
+        var (main, connection) = await ExpandAsync();
+        var changes = new List<string?>();
+        connection.PropertyChanged += (_, e) => changes.Add(e.PropertyName);
+        Assert.True(connection.IsOpen);
+
+        await SweepAsync(main, SweepsToClose);
+        Assert.False(connection.IsOpen);
+        await ExpandAsync(connection.Children[0]);
+        Assert.True(connection.IsOpen);
+        await connection.DisconnectAsync();
+        Assert.False(connection.IsOpen);
+
+        Assert.Equal(3, changes.Count(c => c == nameof(TreeNodeViewModel.IsOpen)));
+    }
+
+    [Fact]
+    public async Task With_all_databases_the_plug_is_open_while_any_database_is()
+    {
+        var (main, connection) = await ExpandAsync(showAll: true);
+        var app = connection.Databases.Single(d => d.Database == "app");
+        var changes = new List<string?>();
+        connection.PropertyChanged += (_, e) => changes.Add(e.PropertyName);
+
+        // Listing the databases holds no connection.
+        Assert.False(connection.IsOpen);
+        Assert.False(app.IsOpen);
+
+        await ExpandAsync(app);
+        Assert.True(app.IsOpen);
+        Assert.True(connection.IsOpen);
+
+        await SweepAsync(main, SweepsToClose);
+        Assert.False(app.IsOpen);
+        Assert.False(connection.IsOpen);
+        Assert.Equal(2, changes.Count(c => c == nameof(TreeNodeViewModel.IsOpen)));
+    }
 }
