@@ -59,7 +59,7 @@ public sealed partial class QueryTabViewModel : TabViewModel
         return _completion ??= new SqlCompletionService(dialect, metadata);
     }
 
-    private void InvalidateCompletion()
+    internal void InvalidateCompletion()
     {
         CompletionInvalidated?.Invoke();
         _completion?.Dispose();

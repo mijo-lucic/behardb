@@ -23,6 +23,8 @@
                     <Path Classes="icon" Data="{StaticResource IconStop}" />
                 </Button>
                 <Border Classes="separator" />
+                <Button Classes="action" Content="Design" Command="{Binding DesignCommand}" IsVisible="{Binding HasDesigner}"
+                        ToolTip.Tip="Open the table design in a separate tab." />
                 <Button Classes="action icon" Command="{Binding PreviousPageCommand}" AutomationProperties.Name="Previous page">
                     <ToolTip.Tip>
                         <views:ActionTip Title="Previous page"

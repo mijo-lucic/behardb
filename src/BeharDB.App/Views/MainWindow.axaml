@@ -199,6 +199,8 @@
                         <MenuItem Header="Move down" Command="{Binding MoveConnectionDownCommand}" InputGesture="Alt+Down"
                                   IsVisible="{Binding HasSelectedConnection}" />
                         <Separator IsVisible="{Binding HasSelectedConnection}" />
+                        <MenuItem Header="New table…" Command="{Binding NewTableCommand}" IsVisible="{Binding CanNewTable}" />
+                        <MenuItem Header="Design table…" Command="{Binding OpenDesignCommand}" IsVisible="{Binding CanOpenDesign}" />
                         <MenuItem Header="View data" Command="{Binding OpenTableDataCommand}" IsVisible="{Binding IsTableSelected}"
                                   InputGesture="Enter" />
                         <MenuItem Header="New query" Command="{Binding NewQueryCommand}" InputGesture="{views:Shortcut Ctrl+T}" />
@@ -301,6 +303,9 @@
                 </TabControl.ItemTemplate>
                 <!-- The content of a tab is chosen by its type. -->
                 <TabControl.DataTemplates>
+                    <DataTemplate DataType="vm:TableDesignTabViewModel">
+                        <views:TableDesignTabView />
+                    </DataTemplate>
                     <DataTemplate DataType="vm:HomeTabViewModel">
                         <views:HomeView DataContext="{Binding Main}" />
                     </DataTemplate>

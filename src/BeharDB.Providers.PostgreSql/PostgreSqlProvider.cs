@@ -3,7 +3,7 @@ using Npgsql;
 
 namespace BeharDB.Providers.PostgreSql;
 
-public sealed class PostgreSqlProvider : IDatabaseProvider, IBackupProvider, IDatabaseAdmin
+public sealed partial class PostgreSqlProvider : IDatabaseProvider, IBackupProvider, IDatabaseAdmin, ITableDesignProvider
 {
     public string Id => "postgresql";
 
