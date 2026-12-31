@@ -54,7 +54,7 @@ It needs nothing else installed, apart from FUSE 2, which most desktops have. If
 
 BeharDB looks for a new version when it starts and every four hours, and you can select **Check for updates** in the status bar at any time. A new version downloads in the background. A banner then offers to restart into it; if you choose **Later**, it installs the next time you start BeharDB.
 
-Your saved connections stay when you uninstall, in `%APPDATA%\BeharDB` on Windows, `~/Library/Application Support/BeharDB` on macOS and `~/.config/BeharDB` on Linux.
+BeharDB keeps your saved connections, their passwords and your settings in `%APPDATA%\BeharDB` on Windows, `~/Library/Application Support/BeharDB` on macOS and `~/.config/BeharDB` on Linux. When you uninstall on Windows, BeharDB asks whether to delete them as well or keep them for a later installation; with no answer within 25 seconds, they stay. On macOS and Linux, removing the app runs nothing of BeharDB, so the data stays: BeharDB says so once when it starts, and **Delete saved data…** in **About BeharDB** deletes it, passwords in the keychain or keyring included, and closes BeharDB. Use it before you remove the app. It works on Windows too.
 
 ## Getting Started
 

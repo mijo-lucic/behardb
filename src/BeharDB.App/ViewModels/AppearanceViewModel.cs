@@ -61,7 +61,8 @@ public sealed partial class AppearanceViewModel : ViewModelBase
         _apply(Theme, Scheme);
         try
         {
-            _store.Save(_settings);
+            // Load again: the file also holds settings that are not this view model's.
+            _store.Save(_store.Load() with { Theme = _settings.Theme, ColorScheme = _settings.ColorScheme });
         }
         catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException)
         {

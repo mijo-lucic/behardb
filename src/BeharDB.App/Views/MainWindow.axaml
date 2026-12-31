@@ -139,6 +139,16 @@
             </Grid>
         </Border>
 
+        <!-- On macOS and Linux, once: removing the app leaves the saved connections behind. -->
+        <Border DockPanel.Dock="Top" Padding="12,6" IsVisible="{Binding SavedData.IsNoticeVisible, FallbackValue=False}"
+                Background="{DynamicResource BeharSurfaceRaisedBrush}"
+                BorderBrush="{DynamicResource BeharBorderBrush}" BorderThickness="0,0,0,1">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Got it" Command="{Binding SavedData.DismissNoticeCommand}" />
+                <TextBlock Text="{Binding SavedData.NoticeText}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0" />
+            </DockPanel>
+        </Border>
+
         <!-- Shown once a new version has been downloaded. -->
         <Border DockPanel.Dock="Top" Padding="12,6" IsVisible="{Binding Update.IsBannerVisible}"
                 Background="{DynamicResource BeharSurfaceRaisedBrush}"
