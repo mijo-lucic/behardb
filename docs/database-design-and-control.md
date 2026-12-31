@@ -10,11 +10,22 @@ Give users a way to change a database visually, see the exact SQL and its conseq
 
 ## Delivery sequence
 
-**Current implementation.** The first designer increment covers the table-specific work in 0–2. See the [design contracts](../src/BeharDB.Providers.Abstractions/TableDesign.cs), [coordinator](../src/BeharDB.Core/TableDesigner.cs), [catalog reader](../src/BeharDB.Providers.PostgreSql/PostgreSqlStructureReader.cs), [planner](../src/BeharDB.Providers.PostgreSql/PostgreSqlTablePlanner.cs), [executor](../src/BeharDB.Providers.PostgreSql/PostgreSqlTableDesign.cs) and [designer](../src/BeharDB.App/Views/TableDesignTabView.axaml). The transaction-state prototype, richer constraint editing, undo history, database administration changes and permissions remain planned work.
+**Current implementation.** The designer covers the table-specific work in 0–3. See the [design contracts](../src/BeharDB.Providers.Abstractions/TableDesign.cs), [coordinator](../src/BeharDB.Core/TableDesigner.cs), [catalog reader](../src/BeharDB.Providers.PostgreSql/PostgreSqlStructureReader.cs), [planner](../src/BeharDB.Providers.PostgreSql/PostgreSqlTablePlanner.cs), [executor](../src/BeharDB.Providers.PostgreSql/PostgreSqlTableDesign.cs) and [designer](../src/BeharDB.App/Views/TableDesignTabView.axaml). The transaction-state prototype, database and schema administration and permissions remain planned work.
 
 To try it, create a table with an identity primary key, insert a row through the data tab, then add a text column with a literal default and rename a different column in one review. Apply, refresh the data tab and verify the original row. To exercise conflict detection, change the same table in a separate query tab between Review and Apply. The designer should refuse to apply the outdated draft.
 
-The first version writes only ordinary permanent tables in UTF-8 databases. It supports a fixed list of built-in types and literal defaults. Existing column types, key definitions and generated expressions are inspectable. Review shows the object changes. Apply handles locking and transaction boundaries internally. Opening the SQL in a query tab copies just the object statements, which follow that tab's normal transaction behavior.
+The designer writes only ordinary permanent tables in UTF-8 databases. It supports a fixed list of [built-in types](../src/BeharDB.Providers.PostgreSql/PostgreSqlType.cs) with a length or precision, literal defaults and a short list of default expressions. Review shows the object changes. Apply handles locking and transaction boundaries internally. Opening the SQL in a query tab copies just the object statements, which follow that tab's normal transaction behavior.
+
+**How increment 3 was built.** These choices are not obvious from the sections below.
+
+- A plan carries its warnings, what the user has to accept, and the name to type before a drop. The [coordinator](../src/BeharDB.Core/TableDesigner.cs) checks the approval, so a caller without the dialog cannot skip it.
+- The lock is the strongest that a step of the plan needs. Comments and validation leave other sessions free to read and write. Waiting for a lock ends after 5 seconds, a statement after 15 minutes.
+- Any type change that is not known to hold every old value asks for acceptance, with or without an explicit cast: an assignment from numeric to integer rounds as well.
+- The planner refuses a removal when `pg_depend` names something that needs the object. RESTRICT is the second line of defence. PostgreSQL 13 removes a computed column silently with its source, so the planner refuses that itself.
+- After the statements, the table is read again inside the transaction and compared with the draft. PostgreSQL 18 lists NOT NULL as constraints. Those are shown but not edited, since the column says the same.
+- Column names that are exchanged are refused with an explanation. A foreign key of a new table to itself needs the table to exist first.
+
+Still open from this increment: focusing the field that a failed step belongs to, server notices during Apply, `NULLS NOT DISTINCT`, and opening a renamed table from its old data tab.
 
 Each row is a releasable increment or an internal prerequisite. Split the provider work and its integration tests from the Avalonia changes within each increment. Sizes indicate relative engineering effort, including tests.
 

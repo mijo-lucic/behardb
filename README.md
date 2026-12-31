@@ -6,7 +6,7 @@ BeharDB is a free desktop database manager for PostgreSQL on Windows, macOS and 
 
 ## Basic features
 
-- **[Table design](#design-a-table)** — Create tables with identity columns, unique columns and composite primary keys in column order. Right-click a table and choose **Design table…** to inspect constraints and dependencies, rename columns or add columns. Press `Ctrl+S` or `F5` to review the SQL. Read-only connections and partitioned tables allow inspection only.
+- **[Table design](#design-a-table)** — Create tables, and change those that exist: columns with their types, defaults and comments, primary, unique and foreign keys, checks, and the table's name, schema and owner. Right-click a table and choose **Design table…** or **Drop table…**. Nothing happens until you have reviewed the SQL with `Ctrl+S` or `F5` and applied it. Read-only connections and partitioned tables allow inspection only.
 - **Connection profiles** — Test, save, and manage PostgreSQL connections. BeharDB stores profiles locally and keeps saved passwords where the system keeps passwords: encrypted with DPAPI for the current user on Windows, in the login keychain on macOS, and in the desktop keyring (GNOME Keyring, KWallet or another Secret Service) on Linux. A Linux system without a keyring gets a file that only your user can read, as PostgreSQL does with `.pgpass`.
 - **Environments** — Mark a connection as Local, Dev, Testing, Staging or Production in its settings. A coloured badge such as `PROD` then shows in the object browser and on every tab of that connection. It is only a label and does not restrict what you can run.
 - **Read-only connections** — Select **Read-only** in a connection's settings to only read through it. Each statement then runs in a read-only transaction of its own that is rolled back, so PostgreSQL itself refuses `INSERT`, `UPDATE`, `DELETE`, DDL and functions that write; `SET` still works for the rest of a script. Row editing, **Restore…**, **Create database…** and **Delete database…** are turned off, and **Backup…** stays available. It guards against mistakes. PostgreSQL still allows some functions with effects outside the transaction, such as `pg_terminate_backend` or `dblink`, so for a guarantee connect as a database user who may only read.
@@ -25,11 +25,19 @@ BeharDB is a free desktop database manager for PostgreSQL on Windows, macOS and 
 ### Design a table
 
 1. Right-click a schema and choose **New table…**. Give the table a name, click **Add column** and choose a type. For an automatically generated key, choose `bigint`, **PK** and **Identity**.
-2. Add more columns. Check the box under **Default value** to use a literal. For example, enter `new` for a text column. Leave the box unchecked for no default.
-3. Choose **Review SQL**. **Apply changes** runs the reviewed statements together. **Open in query tab** copies just the statements, without executing them or adding a transaction.
-4. To change a table, choose **Design** in its data tab. Save or discard outstanding row edits before applying. If another session changes the table, reload the design and review your edits again.
+2. Add more columns. Choose a type or write one with a length or precision, such as `varchar(20)` or `numeric(10,2)`. Under **Default**, choose **Value** and enter it without quotes, for example `new`, or choose an expression such as `now()`.
+3. Under **Constraints**, add foreign keys, checks and unique keys of several columns. A foreign key can refer to any primary key or unique constraint in the database. For one that refers to the new table itself, create the table first.
+4. Choose **Review SQL**. **Apply changes** runs the reviewed statements in one transaction: all of them or none. **Open in query tab** copies just the statements, without executing them or adding a transaction.
 
-The first designer supports ordinary permanent tables in UTF-8 databases. Use the SQL editor for custom expressions, changing an existing type or constraint, and dropping columns.
+To change a table, choose **Design** in its data tab. Save or discard outstanding row edits before applying.
+
+- `+`, `~` and `−` mark what is new, changed and to be removed. The arrows beside the name undo and redo changes to the design. They cannot take back what has been applied.
+- The review says what the changes do beside the SQL, such as locking the table or rebuilding indexes. Where values can be lost or changed, you have to accept that first. To drop a table, you type its name.
+- BeharDB never uses `CASCADE`. When a view or a foreign key of another table needs what you remove, the review names it and stops.
+- On a large table, uncheck **Check existing rows now** to add a foreign key or a check without reading every row. Later, open the design again and choose **Validate**.
+- When another session is using the table, BeharDB gives up after 5 seconds without changing anything. When another session has changed the table, it shows what is different; reload the design and make your edits again.
+
+The designer changes ordinary permanent tables in UTF-8 databases. Use the SQL editor for other types, custom expressions, indexes, exclusion constraints, computed columns and partitions.
 
 ## Install
 

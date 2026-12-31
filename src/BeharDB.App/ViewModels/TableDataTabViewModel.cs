@@ -73,11 +73,14 @@ public sealed partial class TableDataTabViewModel : TabViewModel
 
     private int _structureRevision;
 
-    internal void StructureChanged()
+    /// <summary>True when a foreign key of the rows on screen refers to that table.</summary>
+    internal bool RefersTo(string schema, string table) =>
+        _foreignKeys.Any(k => k.Table.Schema == schema && k.Table.Name == table);
+
+    internal void StructureChanged(string message = "The table design changed. Refresh to reload columns and keys.")
     {
         _structureRevision++;
         _primaryKey = null;
-        const string message = "The table design changed. Refresh to reload columns and keys.";
         if (Edits != null) Edits.LockReason = message;
         StatusText = message;
         NotifyEditCommandsChanged();

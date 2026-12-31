@@ -14,7 +14,7 @@ using BeharDB.Providers.PostgreSql;
 namespace BeharDB.App.Tests;
 
 [Collection(AvaloniaTestCollection.Name)]
-public class TableDesignTests(AvaloniaTestSession avalonia)
+public partial class TableDesignTests(AvaloniaTestSession avalonia)
 {
     private sealed class Provider : IDatabaseProvider, ITableDesignProvider, IDatabaseAdmin
     {
@@ -28,6 +28,17 @@ public class TableDesignTests(AvaloniaTestSession avalonia)
         public List<TableChangePlan> Applied { get; } = [];
         public Exception? Failure { get; set; }
         public bool FailReload { get; set; }
+
+        /// <summary>What the server has instead, once a change was attempted.</summary>
+        public Func<TableStructure, TableStructure>? ChangedElsewhere { get; set; }
+        public IReadOnlyList<string> DefaultExpressions => _planner.DefaultExpressions;
+
+        public Task<DesignChoices> ReadChoicesAsync(ConnectionProfile profile, CancellationToken ct = default) =>
+            Task.FromResult(new DesignChoices(["archive", "shop"], ["clerk", "owner"],
+            [
+                new(8, "shop", "customers", [new(1, "id", "bigint")]),
+                new(9, "shop", "areas", [new(1, "region", "text"), new(2, "code", "text")]),
+            ]));
         public Task? Gate { get; set; }
 
         public Task<IDbSession> OpenSessionAsync(ConnectionProfile profile, CancellationToken ct = default) =>
@@ -51,10 +62,11 @@ public class TableDesignTests(AvaloniaTestSession avalonia)
             if (FailReload && Applied.Count > 0) throw new InvalidOperationException("Offline");
             var target = new DesignTarget(profile.Database!, 1, "designer", schema, 2, 63);
             if (table == null) return Task.FromResult(new TableStructure(target, null, 0, null, null, [], [], []));
-            return Task.FromResult(new TableStructure(target, table, 3, "owner", null,
+            var structure = new TableStructure(target, table, 3, "owner", null,
                 [new(1, "id", "bigint", false, 1, null, "Identity by default", null),
                  new(2, "customer", "text", true, 0, null, null, null)],
-                [new(17, "orders_pkey", "PRIMARY KEY (id)", true)], ["index shop.orders_pkey"]));
+                [new(17, "orders_pkey", "PRIMARY KEY (id)", true) { Kind = ConstraintKind.PrimaryKey }], ["index shop.orders_pkey"]);
+            return Task.FromResult(Applied.Count > 0 && ChangedElsewhere != null ? ChangedElsewhere(structure) : structure);
         }
 
         public TableChangePlan PlanChanges(TableStructure baseline, TableDraft draft) =>
@@ -282,7 +294,7 @@ public class TableDesignTests(AvaloniaTestSession avalonia)
                 tab.Columns[0].PrimaryKey = true;
                 tab.Columns[0].Identity = true;
                 tab.Columns[1].Unique = true;
-                tab.Columns[2].HasDefault = true;
+                tab.Columns[2].DefaultOption = DesignColumnViewModel.LiteralDefault;
                 tab.Columns[2].DefaultLiteral = "0";
                 Dispatcher.UIThread.RunJobs();
                 var view = Assert.Single(window.GetVisualDescendants().OfType<TableDesignTabView>());

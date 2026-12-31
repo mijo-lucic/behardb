@@ -63,3 +63,272 @@ public class PostgreSqlTablePlannerTests
             _provider.PlanChanges(table, draft with { Columns = [draft.Columns[0] with { Name = "status" }] }).Sql);
     }
 }
+
+/// <summary>Changes to a table that exists. What the server makes of the statements is in the integration tests.</summary>
+public class PostgreSqlTableAlterPlannerTests
+{
+    private readonly PostgreSqlProvider _provider = new();
+
+    private readonly TableStructure _orders = new(new DesignTarget("app", 1, "user", "sales", 2, 63), "orders", 42, "user", null,
+    [
+        new(1, "id", "bigint", false, 1, null, StructureColumn.IdentityByDefault, null),
+        new(2, "buyer_id", "bigint", false, 0, null, null, null),
+        new(3, "note", "character varying(20)", true, 0, "'x'::character varying", null, "Old"),
+        new(4, "total", "numeric(10,2)", true, 0, null, null, null),
+        new(5, "twice", "numeric", true, 0, "(total * 2)", "Generated stored", null),
+    ],
+    [
+        new(10, "orders_pkey", "PRIMARY KEY (id)", true) { Kind = ConstraintKind.PrimaryKey },
+        new(11, "orders_buyer_fkey", "FOREIGN KEY (buyer_id) REFERENCES customers(id) NOT VALID", false)
+            { Kind = ConstraintKind.ForeignKey, ReferencedRelationId = 50 },
+        new(12, "orders_excl", "EXCLUDE USING gist (note WITH =)", true),
+    ], [])
+    {
+        Dependents =
+        [
+            new(0, 10, 20, "index sales.orders_pkey", true),
+            new(0, 10, 30, "constraint lines_order_fkey on table sales.lines", false),
+            new(1, 0, 10, "constraint orders_pkey on table sales.orders", true),
+            new(2, 0, 11, "constraint orders_buyer_fkey on table sales.orders", true),
+            new(4, 0, 42, "default value for column twice of table sales.orders", false),
+        ],
+    };
+
+    private readonly ForeignKeyTarget _customers = new(50, "sales", "customers", [new(1, "id", "bigint")]);
+
+    private static TableDraft With(TableDraft draft, int column, Func<DraftColumn, DraftColumn> change) =>
+        draft with { Columns = draft.Columns.SetItem(column, change(draft.Columns[column])) };
+
+    private static TableDraft WithConstraint(TableDraft draft, int constraint, Func<DraftConstraint, DraftConstraint> change) =>
+        draft with { Constraints = draft.Constraints.SetItem(constraint, change(draft.Constraints[constraint])) };
+
+    private string[] Sql(TableDraft draft) => [.. _provider.PlanChanges(_orders, draft).Steps.Select(s => s.Sql)];
+
+    private string Refusal(TableDraft draft) =>
+        Assert.Throws<InvalidOperationException>(() => _provider.PlanChanges(_orders, draft)).Message;
+
+    [Fact]
+    public void An_unchanged_draft_of_a_table_with_every_feature_gives_no_statements()
+    {
+        var plan = _provider.PlanChanges(_orders, _orders.ToDraft());
+        Assert.Empty(plan.Steps);
+        Assert.Empty(plan.Warnings);
+        Assert.Equal(_orders.ToDraft(), _orders.ToDraft());
+        Assert.Empty(Sql(With(_orders.ToDraft(), 2, c => c with { Type = "VARCHAR ( 20 )" })));
+    }
+
+    [Fact]
+    public void The_acceptance_scenario_renames_adds_and_checks_in_order()
+    {
+        var draft = With(_orders.ToDraft(), 1, c => c with { Name = "customer_id" });
+        draft = draft with
+        {
+            Columns = draft.Columns.Add(new(null, "status", "varchar(20)", false, DefaultLiteral: "new")),
+            Constraints = draft.Constraints.Add(new(null, "orders_status_check", ConstraintKind.Check)
+            {
+                Check = new([new(5, CheckOperator.In, ["new", "it's", @"back\slash"])]),
+            }),
+        };
+        Assert.Equal(
+        [
+            """ALTER TABLE "sales"."orders" RENAME COLUMN "buyer_id" TO "customer_id" """.Trim(),
+            """ALTER TABLE "sales"."orders" ADD COLUMN "status" varchar(20) DEFAULT 'new' NOT NULL""",
+            """ALTER TABLE "sales"."orders" ADD CONSTRAINT "orders_status_check" CHECK ("status" IN ('new', 'it''s', E'back\\slash'))""",
+        ], Sql(draft));
+    }
+
+    [Fact]
+    public void Statements_use_the_names_in_effect_when_they_run()
+    {
+        var draft = WithConstraint(With(_orders.ToDraft(), 1, c => c with { Name = "customer", Comment = "Who" }), 1,
+            c => c with { Name = "customer_key", Validated = true, Timing = ConstraintTiming.InitiallyDeferred });
+        draft = draft with { Name = "purchases", Schema = "archive", Owner = "clerk", Comment = "Past" };
+        var plan = _provider.PlanChanges(_orders, draft);
+        Assert.Equal(
+        [
+            "ALTER TABLE \"sales\".\"orders\" RENAME TO \"purchases\"",
+            "ALTER TABLE \"sales\".\"purchases\" SET SCHEMA \"archive\"",
+            "ALTER TABLE \"archive\".\"purchases\" RENAME CONSTRAINT \"orders_buyer_fkey\" TO \"customer_key\"",
+            "ALTER TABLE \"archive\".\"purchases\" RENAME COLUMN \"buyer_id\" TO \"customer\"",
+            "ALTER TABLE \"archive\".\"purchases\" ALTER CONSTRAINT \"customer_key\" DEFERRABLE INITIALLY DEFERRED",
+            "ALTER TABLE \"archive\".\"purchases\" VALIDATE CONSTRAINT \"customer_key\"",
+            "COMMENT ON TABLE \"archive\".\"purchases\" IS 'Past'",
+            "COMMENT ON COLUMN \"archive\".\"purchases\".\"customer\" IS 'Who'",
+            "ALTER TABLE \"archive\".\"purchases\" OWNER TO \"clerk\"",
+        ], plan.Steps.Select(s => s.Sql));
+        Assert.Contains("clerk becomes the owner", Assert.Single(plan.Confirmations));
+    }
+
+    [Fact]
+    public void Renames_wait_for_a_free_name_and_a_swap_is_explained()
+    {
+        var draft = With(With(_orders.ToDraft(), 1, c => c with { Name = "note" }), 2, c => c with { Name = "remark" });
+        Assert.Equal(["\"note\" TO \"remark\"", "\"buyer_id\" TO \"note\""], Sql(draft).Select(s => s[(s.IndexOf("COLUMN ") + 7)..]));
+        var swap = With(With(_orders.ToDraft(), 1, c => c with { Name = "note" }), 2, c => c with { Name = "buyer_id" });
+        Assert.Contains("temporary name", Refusal(swap));
+    }
+
+    [Fact]
+    public void A_type_change_moves_the_default_out_of_the_way_and_asks_before_values_can_change()
+    {
+        var draft = With(_orders.ToDraft(), 2, c => c with
+            { Type = "integer", ExplicitCast = true, DefaultExpression = null, DefaultLiteral = "0", Nullable = false });
+        var plan = _provider.PlanChanges(_orders, draft);
+        Assert.Equal(
+        [
+            "DROP DEFAULT", "TYPE integer USING \"note\"::integer", "SET NOT NULL", "SET DEFAULT '0'",
+        ], plan.Steps.Select(s => s.Sql.Replace("ALTER TABLE \"sales\".\"orders\" ALTER COLUMN \"note\" ", "")));
+        Assert.Contains("without an error", Assert.Single(plan.Confirmations));
+        Assert.True(plan.Steps[1].ReadsRows);
+    }
+
+    [Theory]
+    [InlineData("varchar(20)", "varchar(40)", true)]
+    [InlineData("varchar(20)", "varchar", true)]
+    [InlineData("varchar(20)", "text", true)]
+    [InlineData("varchar(20)", "varchar(10)", false)]
+    [InlineData("varchar", "varchar(10)", false)]
+    [InlineData("integer", "bigint", true)]
+    [InlineData("bigint", "integer", false)]
+    [InlineData("bigint", "numeric", true)]
+    [InlineData("bigint", "numeric(5)", false)]
+    [InlineData("numeric(10,2)", "numeric(12,4)", true)]
+    [InlineData("numeric(10,2)", "numeric(10,4)", false)]
+    [InlineData("numeric(10,2)", "integer", false)]
+    [InlineData("timestamptz", "date", false)]
+    [InlineData("shop.state", "text", false)]
+    public void Only_a_type_that_holds_every_value_needs_no_confirmation(string from, string to, bool safe)
+    {
+        var table = _orders with { Columns = [new(1, "x", from, true, 0, null, null, null)], Constraints = [], Dependents = [] };
+        var plan = _provider.PlanChanges(table, With(table.ToDraft(), 0, c => c with { Type = to }));
+        Assert.Equal(safe, plan.Confirmations.IsEmpty);
+    }
+
+    [Theory]
+    [InlineData("varchar(20)", "character varying(20)")]
+    [InlineData("numeric(5)", "numeric(5,0)")]
+    [InlineData("char", "character(1)")]
+    [InlineData("timestamptz(3)", "timestamp(3) with time zone")]
+    [InlineData("time", "time without time zone")]
+    [InlineData("Timestamp(3) Without  Time Zone", "timestamp(3) without time zone")]
+    [InlineData("int", "integer")]
+    public void Types_are_compared_as_the_server_writes_them(string typed, string server) =>
+        Assert.True(PostgreSqlType.Same(typed, server));
+
+    [Theory]
+    [InlineData("text(5)")]
+    [InlineData("varchar(0)")]
+    [InlineData("varchar(5,2)")]
+    [InlineData("numeric(2000)")]
+    [InlineData("timestamp(7)")]
+    [InlineData("varchar(20); drop table x")]
+    [InlineData("varchar(20) collate \"C\"")]
+    [InlineData("money with time zone")]
+    [InlineData("")]
+    public void Rejects_types_it_cannot_write(string type) => Assert.Null(PostgreSqlType.Parse(type));
+
+    [Fact]
+    public void Identity_and_nullability_change_in_a_valid_order()
+    {
+        var draft = With(With(_orders.ToDraft(), 0, c => c with { IdentityAlways = true }), 1, c => c with { Nullable = true });
+        Assert.Equal(["\"id\" SET GENERATED ALWAYS", "\"buyer_id\" DROP NOT NULL"],
+            Sql(draft).Select(s => s[(s.IndexOf("ALTER COLUMN ") + 13)..]));
+        Assert.EndsWith("DROP IDENTITY", Assert.Single(Sql(With(_orders.ToDraft(), 0, c => c with { Identity = false, IdentityAlways = false }))));
+        Assert.EndsWith("ADD GENERATED BY DEFAULT AS IDENTITY",
+            Assert.Single(Sql(With(_orders.ToDraft(), 1, c => c with { Identity = true }))));
+        Assert.Contains("primary key", Refusal(With(_orders.ToDraft(), 0, c => c with { Identity = false, Nullable = true })));
+        Assert.Contains("Identity", Refusal(With(_orders.ToDraft(), 2, c => c with { Identity = true })));
+    }
+
+    [Fact]
+    public void Defaults_are_literals_or_known_expressions()
+    {
+        Assert.EndsWith("SET DEFAULT 'now()'", Assert.Single(Sql(With(_orders.ToDraft(), 3, c => c with { DefaultLiteral = "now()" }))));
+        Assert.EndsWith("DROP DEFAULT", Assert.Single(Sql(With(_orders.ToDraft(), 2, c => c with { DefaultExpression = null }))));
+        Assert.Contains("query tab", Refusal(With(_orders.ToDraft(), 3, c => c with { DefaultExpression = "1); drop table x; --" })));
+        Assert.Contains("computed", Refusal(With(_orders.ToDraft(), 4, c => c with { DefaultExpression = null })));
+        Assert.Contains("computed", Refusal(With(_orders.ToDraft(), 4, c => c with { Type = "integer" })));
+    }
+
+    [Fact]
+    public void Removing_a_column_lists_what_goes_with_it_and_stops_at_what_depends_on_it()
+    {
+        var plan = _provider.PlanChanges(_orders, With(_orders.ToDraft(), 1, c => c with { Removed = true }));
+        Assert.Equal("ALTER TABLE \"sales\".\"orders\" DROP COLUMN \"buyer_id\" RESTRICT", Assert.Single(plan.Steps).Sql);
+        Assert.Contains("orders_buyer_fkey", Assert.Single(plan.Confirmations));
+        Assert.Contains("column twice", Refusal(With(_orders.ToDraft(), 3, c => c with { Removed = true })));
+        var renamedToo = WithConstraint(With(_orders.ToDraft(), 1, c => c with { Removed = true }), 1, c => c with { Name = "other" });
+        Assert.Contains("removed together", Refusal(renamedToo));
+    }
+
+    [Fact]
+    public void A_removed_name_is_free_for_a_new_column()
+    {
+        var draft = With(_orders.ToDraft(), 1, c => c with { Removed = true });
+        var plan = _provider.PlanChanges(_orders, draft with { Columns = draft.Columns.Add(new(null, "buyer_id", "text")) });
+        Assert.Equal(["Remove buyer_id", "Add buyer_id"], plan.Steps.Select(s => s.Description));
+        Assert.Single(plan.Confirmations);
+    }
+
+    [Fact]
+    public void Constraints_are_removed_only_when_nothing_else_needs_them()
+    {
+        Assert.Contains("lines_order_fkey", Refusal(WithConstraint(_orders.ToDraft(), 0, c => c with { Removed = true })));
+        Assert.Contains("query tab", Refusal(WithConstraint(_orders.ToDraft(), 2, c => c with { Removed = true })));
+        var second = _orders.ToDraft();
+        second = second with { Constraints = second.Constraints.Add(new(null, "k", ConstraintKind.PrimaryKey) { Columns = [1] }) };
+        Assert.Contains("one primary key", Refusal(second));
+    }
+
+    [Fact]
+    public void Foreign_keys_quote_the_target_and_follow_renames_of_the_table_itself()
+    {
+        var draft = _orders.ToDraft();
+        var key = new DraftConstraint(null, "fk", ConstraintKind.ForeignKey)
+        {
+            Columns = [1], Target = _customers with { Table = "cust\"omers" }, MatchFull = true, Validated = false,
+            OnUpdate = ReferentialAction.Cascade, OnDelete = ReferentialAction.SetNull, Timing = ConstraintTiming.InitiallyImmediate,
+        };
+        var plan = _provider.PlanChanges(_orders, draft with { Constraints = draft.Constraints.Add(key) });
+        var step = Assert.Single(plan.Steps);
+        Assert.Equal("ALTER TABLE \"sales\".\"orders\" ADD CONSTRAINT \"fk\" FOREIGN KEY (\"buyer_id\") REFERENCES \"sales\".\"cust\"\"omers\" (\"id\")"
+            + " MATCH FULL ON UPDATE CASCADE ON DELETE SET NULL DEFERRABLE INITIALLY IMMEDIATE NOT VALID", step.Sql);
+        Assert.Equal(TableLock.ShareRowExclusive, step.Lock);
+        Assert.Contains(plan.Warnings, w => w.Contains("cannot work"));
+
+        var self = new DraftConstraint(null, "parent", ConstraintKind.ForeignKey)
+            { Columns = [1], Target = new(42, "sales", "orders", [new(1, "id", "bigint")]) };
+        var renamed = With(draft, 0, c => c with { Name = "key" }) with { Name = "purchases" };
+        Assert.EndsWith("REFERENCES \"sales\".\"purchases\" (\"key\")", Sql(renamed with { Constraints = draft.Constraints.Add(self) })[^1]);
+        Assert.Contains("1 column", Refusal(draft with { Constraints = draft.Constraints.Add(key with { Columns = [1, 2] }) }));
+    }
+
+    [Fact]
+    public void Incomplete_constraints_are_refused()
+    {
+        var draft = _orders.ToDraft();
+        string Add(DraftConstraint constraint) => Refusal(draft with { Constraints = draft.Constraints.Add(constraint) });
+        Add(new(null, "c", ConstraintKind.Check));
+        Add(new(null, "c", ConstraintKind.Check) { Check = new([new(2, CheckOperator.In, [])]) });
+        Add(new(null, "c", ConstraintKind.Check) { Check = new([new(2, CheckOperator.IsNull, ["x"])]) });
+        Add(new(null, "c", ConstraintKind.Unique));
+        Add(new(null, "c", ConstraintKind.Unique) { Columns = [2, 2] });
+        Add(new(null, "c", ConstraintKind.ForeignKey) { Columns = [1] });
+        Add(new(null, "", ConstraintKind.Unique) { Columns = [1] });
+        Add(new(null, "orders_pkey", ConstraintKind.Unique) { Columns = [1] });
+    }
+
+    [Fact]
+    public void Dropping_the_table_needs_its_full_name_and_nothing_that_depends_on_it()
+    {
+        Assert.Contains("lines_order_fkey", Refusal(_orders.ToDraft() with { Drop = true }));
+        var free = _orders with { Dependents = _orders.Dependents.RemoveAll(d => d.ObjectId == 30), EstimatedRows = 1234 };
+        var plan = _provider.PlanChanges(free, free.ToDraft() with { Drop = true });
+        Assert.Equal("DROP TABLE \"sales\".\"orders\" RESTRICT", Assert.Single(plan.Steps).Sql);
+        Assert.Equal("sales.orders", plan.RequiredName);
+        Assert.Contains("1,234 rows", Assert.Single(plan.Confirmations));
+        Assert.False(new PlanApproval(true, "orders").Covers(plan));
+        Assert.False(new PlanApproval(false, "sales.orders").Covers(plan));
+        Assert.True(new PlanApproval(true, "sales.orders").Covers(plan));
+    }
+}

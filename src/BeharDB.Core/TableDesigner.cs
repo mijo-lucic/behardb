@@ -11,15 +11,24 @@ public sealed class TableDesigner(ConnectionManager manager, ConnectionProfile p
 
     public IReadOnlyList<string> ColumnTypes => _provider.ColumnTypes;
 
+    public IReadOnlyList<string> DefaultExpressions => _provider.DefaultExpressions;
+
     public Task<TableStructure> ReadAsync(string schema, string? table, CancellationToken ct = default) =>
         _provider.ReadStructureAsync(CurrentProfile(), schema, table, ct);
 
+    public Task<DesignChoices> ReadChoicesAsync(CancellationToken ct = default) =>
+        _provider.ReadChoicesAsync(CurrentProfile(), ct);
+
     public TableChangePlan Plan(TableStructure baseline, TableDraft draft) => _provider.PlanChanges(baseline, draft);
 
-    public async Task ApplyAsync(TableChangePlan plan, CancellationToken ct = default)
+    public Task ApplyAsync(TableChangePlan plan, CancellationToken ct = default) => ApplyAsync(plan, new PlanApproval(), ct);
+
+    /// <summary>Applies a plan once the user accepted what it asks to confirm.</summary>
+    public async Task ApplyAsync(TableChangePlan plan, PlanApproval approval, CancellationToken ct = default)
     {
         if (profile.ReadOnly) throw new InvalidOperationException("This connection is read-only.");
         if (plan.Steps.IsEmpty) throw new InvalidOperationException("There are no changes to apply.");
+        if (!approval.Covers(plan)) throw new InvalidOperationException("Confirm the effects of these changes before applying them.");
         if (Interlocked.Exchange(ref _applying, 1) != 0) throw new InvalidOperationException("Already applying changes.");
         try
         {

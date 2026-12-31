@@ -201,6 +201,7 @@
                         <Separator IsVisible="{Binding HasSelectedConnection}" />
                         <MenuItem Header="New table…" Command="{Binding NewTableCommand}" IsVisible="{Binding CanNewTable}" />
                         <MenuItem Header="Design table…" Command="{Binding OpenDesignCommand}" IsVisible="{Binding CanOpenDesign}" />
+                        <MenuItem Header="Drop table…" Command="{Binding DropTableCommand}" IsVisible="{Binding CanDropTable}" />
                         <MenuItem Header="View data" Command="{Binding OpenTableDataCommand}" IsVisible="{Binding IsTableSelected}"
                                   InputGesture="Enter" />
                         <MenuItem Header="New query" Command="{Binding NewQueryCommand}" InputGesture="{views:Shortcut Ctrl+T}" />

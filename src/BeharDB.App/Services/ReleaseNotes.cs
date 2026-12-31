@@ -23,6 +23,8 @@ public static class ReleaseNotes
     [
         new(null,
         [
+            "Design tables: right-click a schema to create one, or a table to change its columns, keys, checks, name, schema and owner. You review the SQL before anything happens.",
+            "Drop a table from the tree. BeharDB shows what goes with it and what still needs it, and asks for its name first.",
             "When you uninstall BeharDB on Windows, it asks whether to delete your saved connections, their passwords and your settings as well, or keep them for a later installation.",
             "On macOS and Linux, removing the app leaves your saved connections behind, and BeharDB now says so once. Delete saved data in About BeharDB deletes them, passwords included.",
         ]),

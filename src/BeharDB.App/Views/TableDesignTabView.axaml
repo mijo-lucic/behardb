@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:BeharDB.App.ViewModels"
              xmlns:views="using:BeharDB.App.Views"
+             xmlns:db="using:BeharDB.Providers.Abstractions"
              x:Class="BeharDB.App.Views.TableDesignTabView"
              x:DataType="vm:TableDesignTabViewModel">
     <UserControl.Styles>
@@ -10,13 +11,21 @@
             <Setter Property="Foreground" Value="{DynamicResource BeharTextMutedBrush}" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
-        <Style Selector="CheckBox">
+        <Style Selector="CheckBox.cell">
             <Setter Property="HorizontalAlignment" Value="Center" />
             <Setter Property="MinWidth" Value="24" />
         </Style>
+        <Style Selector="Border.row">
+            <Setter Property="BorderThickness" Value="0,1,0,0" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BeharBorderBrush}" />
+            <Setter Property="Padding" Value="0,5" />
+        </Style>
+        <Style Selector="TextBox.removed">
+            <Setter Property="Foreground" Value="{DynamicResource BeharDangerBrush}" />
+        </Style>
     </UserControl.Styles>
 
-    <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" Margin="12,8" RowSpacing="8">
+    <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="12,8" RowSpacing="8">
         <DockPanel>
             <views:EnvironmentBadge DockPanel.Dock="Left" Environment="{Binding ConnectionEnvironment}" Margin="0,0,6,0" />
             <TextBlock Classes="caption" Text="{Binding Target}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Target}" />
@@ -27,92 +36,269 @@
                      Text="{Binding TableName, Mode=TwoWay}" PlaceholderText="Table name"
                      IsReadOnly="{Binding TableNameReadOnly}" IsEnabled="{Binding CanInspect}" />
             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
+                <Button Classes="action icon" Command="{Binding UndoCommand}" AutomationProperties.Name="Undo"
+                        ToolTip.Tip="Undo: take back the last change to the design">
+                    <Path Classes="icon" Data="{StaticResource IconDiscard}" />
+                </Button>
+                <Button Classes="action icon" Command="{Binding RedoCommand}" AutomationProperties.Name="Redo"
+                        ToolTip.Tip="Redo: make the change again that was taken back">
+                    <Path Classes="icon" Data="{StaticResource IconRedo}" />
+                </Button>
                 <Button Name="Reload" Command="{Binding ReloadCommand}" Content="Reload"
                         ToolTip.Tip="Reload from the database. Asks before discarding edits." />
                 <Button Command="{Binding CancelCommand}" IsVisible="{Binding IsRunning}" Content="Stop" />
             </StackPanel>
         </Grid>
-        <TabControl Grid.Row="2" Padding="0">
-            <TabItem Header="Columns">
-                <Grid RowDefinitions="*,Auto" RowSpacing="8">
-                    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
-                        <StackPanel MinWidth="725">
-                            <Grid ColumnDefinitions="22,2*,145,58,48,54,60,1.5*,44" Margin="0,6">
-                                <TextBlock Grid.Column="1" Classes="caption" Text="Column name" />
-                                <TextBlock Grid.Column="2" Classes="caption" Margin="6,0" Text="Type" />
-                                <TextBlock Grid.Column="3" Classes="caption" HorizontalAlignment="Center" Text="Nullable" />
-                                <TextBlock Grid.Column="4" Classes="caption" HorizontalAlignment="Center" Text="PK" ToolTip.Tip="Primary key in column order" />
-                                <TextBlock Grid.Column="5" Classes="caption" HorizontalAlignment="Center" Text="Unique" />
-                                <TextBlock Grid.Column="6" Classes="caption" HorizontalAlignment="Center" Text="Identity" ToolTip.Tip="Generate an integer by default" />
-                                <TextBlock Grid.Column="7" Classes="caption" Margin="8,0" Text="Default value" ToolTip.Tip="Enter a literal value without SQL quotes." />
-                            </Grid>
-                            <ItemsControl ItemsSource="{Binding Columns}" IsEnabled="{Binding CanInspect}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:DesignColumnViewModel">
-                                        <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource BeharBorderBrush}" Padding="0,5">
-                                            <Grid ColumnDefinitions="22,2*,145,58,48,54,60,1.5*,44" RowDefinitions="Auto,Auto">
-                                                <TextBlock Text="{Binding Marker}" VerticalAlignment="Center" FontWeight="Bold" />
-                                                <TextBox Grid.Column="1" Text="{Binding Name, Mode=TwoWay}" PlaceholderText="Column name"
-                                                         IsReadOnly="{Binding ReadOnly}" AutomationProperties.Name="Column name" />
-                                                <ComboBox Grid.Column="2" ItemsSource="{Binding Types}" SelectedItem="{Binding Type, Mode=TwoWay}"
-                                                          HorizontalAlignment="Stretch" Margin="6,0" IsVisible="{Binding IsNew}"
-                                                          AutomationProperties.Name="Column type" />
-                                                <TextBlock Grid.Column="2" Margin="6,0" Text="{Binding Type}" IsVisible="{Binding !IsNew}"
-                                                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Type}" />
-                                                <CheckBox Grid.Column="3" IsChecked="{Binding Nullable}" IsEnabled="{Binding CanSetNullable}"
-                                                          AutomationProperties.Name="Nullable" />
-                                                <CheckBox Grid.Column="4" IsChecked="{Binding PrimaryKey}" IsVisible="{Binding CanDefineKeys}"
-                                                          AutomationProperties.Name="Primary key" />
-                                                <TextBlock Grid.Column="4" Text="{Binding KeyLabel}" IsVisible="{Binding !CanDefineKeys}"
-                                                           HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12" />
-                                                <CheckBox Grid.Column="5" IsChecked="{Binding Unique}" IsVisible="{Binding CanDefineKeys}"
-                                                          AutomationProperties.Name="Unique" />
-                                                <CheckBox Grid.Column="6" IsChecked="{Binding Identity}" IsVisible="{Binding CanDefineKeys}"
-                                                          AutomationProperties.Name="Identity" />
-                                                <Grid Grid.Column="7" ColumnDefinitions="30,*" IsVisible="{Binding IsNew}">
-                                                    <CheckBox IsChecked="{Binding HasDefault}" IsEnabled="{Binding CanSetDefault}"
-                                                              AutomationProperties.Name="Use a literal default" />
-                                                    <TextBox Grid.Column="1" Text="{Binding DefaultLiteral, Mode=TwoWay}" IsEnabled="{Binding CanEnterDefault}"
-                                                             PlaceholderText="Literal" AutomationProperties.Name="Default value" />
+
+        <!-- Review SQL shares the last line of each section, which leaves room for it on the right. -->
+        <Grid Grid.Row="2" IsVisible="{Binding !IsReviewing}">
+            <TabControl Name="Sections" Padding="0">
+                <TabItem Header="Columns">
+                    <Grid RowDefinitions="*,Auto" RowSpacing="8">
+                        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                            <StackPanel MinWidth="735">
+                                <Grid ColumnDefinitions="20,2*,140,56,44,48,54,2*,60" Margin="0,6">
+                                    <TextBlock Grid.Column="1" Classes="caption" Text="Column name" />
+                                    <TextBlock Grid.Column="2" Classes="caption" Margin="6,0" Text="Type"
+                                               ToolTip.Tip="Choose a type or write one with a length or precision, such as varchar(20) or numeric(10,2)." />
+                                    <TextBlock Grid.Column="3" Classes="caption" HorizontalAlignment="Center" Text="Nullable" />
+                                    <TextBlock Grid.Column="4" Classes="caption" HorizontalAlignment="Center" Text="PK" ToolTip.Tip="Primary key in column order. Change that of an existing table under Constraints." />
+                                    <TextBlock Grid.Column="5" Classes="caption" HorizontalAlignment="Center" Text="Unique" IsVisible="{Binding IsNew}" />
+                                    <TextBlock Grid.Column="6" Classes="caption" HorizontalAlignment="Center" Text="Identity" ToolTip.Tip="Generate an integer by default" />
+                                    <TextBlock Grid.Column="7" Classes="caption" Margin="8,0" Text="Default" ToolTip.Tip="A value is taken as it is written, without SQL quotes. An expression is computed for each new row." />
+                                </Grid>
+                                <ItemsControl ItemsSource="{Binding Columns}" IsEnabled="{Binding CanInspect}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:DesignColumnViewModel">
+                                            <Border Classes="row">
+                                                <Grid ColumnDefinitions="20,2*,140,56,44,48,54,2*,60" RowDefinitions="Auto,Auto,Auto">
+                                                    <TextBlock Text="{Binding Marker}" VerticalAlignment="Center" FontWeight="Bold"
+                                                               ToolTip.Tip="+ new, ~ changed, − will be removed" />
+                                                    <TextBox Grid.Column="1" Text="{Binding Name, Mode=TwoWay}" PlaceholderText="Column name"
+                                                             Classes.removed="{Binding Removed}"
+                                                             IsReadOnly="{Binding !CanRename}" AutomationProperties.Name="Column name" />
+                                                    <ComboBox Grid.Column="2" ItemsSource="{Binding Types}" IsEditable="True" Text="{Binding Type, Mode=TwoWay}"
+                                                              HorizontalAlignment="Stretch" Margin="6,0" IsEnabled="{Binding CanChange}"
+                                                              ToolTip.Tip="{Binding Type}" AutomationProperties.Name="Column type" />
+                                                    <CheckBox Grid.Column="3" Classes="cell" IsChecked="{Binding Nullable}" IsEnabled="{Binding CanSetNullable}"
+                                                              AutomationProperties.Name="Nullable" />
+                                                    <CheckBox Grid.Column="4" Classes="cell" IsChecked="{Binding PrimaryKey}" IsVisible="{Binding CanDefineKeys}"
+                                                              AutomationProperties.Name="Primary key" />
+                                                    <TextBlock Grid.Column="4" Text="{Binding KeyLabel}" IsVisible="{Binding !CanDefineKeys}"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12" />
+                                                    <CheckBox Grid.Column="5" Classes="cell" IsChecked="{Binding Unique}" IsVisible="{Binding CanDefineKeys}"
+                                                              AutomationProperties.Name="Unique" />
+                                                    <CheckBox Grid.Column="6" Classes="cell" IsChecked="{Binding Identity}" IsEnabled="{Binding CanSetIdentity}"
+                                                              AutomationProperties.Name="Identity" />
+                                                    <Grid Grid.Column="7" ColumnDefinitions="*,*" ColumnSpacing="4" Margin="4,0,0,0">
+                                                        <ComboBox ItemsSource="{Binding DefaultOptions}" SelectedItem="{Binding DefaultOption, Mode=TwoWay}"
+                                                                  HorizontalAlignment="Stretch" IsEnabled="{Binding CanSetDefault}"
+                                                                  ToolTip.Tip="{Binding DefaultOption}" AutomationProperties.Name="Default" />
+                                                        <TextBox Grid.Column="1" Text="{Binding DefaultLiteral, Mode=TwoWay}" IsVisible="{Binding CanEnterDefault}"
+                                                                 PlaceholderText="Value" AutomationProperties.Name="Default value" />
+                                                    </Grid>
+                                                    <StackPanel Grid.Column="8" Orientation="Horizontal" HorizontalAlignment="Right">
+                                                        <ToggleButton Classes="action" Width="28" Padding="0" HorizontalContentAlignment="Center" Content="…"
+                                                                      IsChecked="{Binding ShowsMore}" AutomationProperties.Name="More column settings"
+                                                                      ToolTip.Tip="Comment, identity mode, conversion and order" />
+                                                        <Button Classes="action icon" Command="{Binding RemoveCommand}"
+                                                                AutomationProperties.Name="{Binding RemoveText}" ToolTip.Tip="{Binding RemoveText}">
+                                                            <Path Classes="icon" Data="{StaticResource IconDelete}" />
+                                                        </Button>
+                                                    </StackPanel>
+                                                    <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="7" Classes="caption" Margin="2,3,0,0"
+                                                               Text="{Binding Details}" TextWrapping="Wrap"
+                                                               IsVisible="{Binding Details, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                                    <WrapPanel Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="8" Margin="0,6,0,2" IsVisible="{Binding ShowsMore}">
+                                                        <TextBox Text="{Binding Comment, Mode=TwoWay}" PlaceholderText="Comment" Width="300" Margin="0,0,12,4"
+                                                                 IsReadOnly="{Binding !CanRename}" AutomationProperties.Name="Column comment" />
+                                                        <CheckBox Content="Refuse given identity values" IsChecked="{Binding IdentityAlways}"
+                                                                  IsVisible="{Binding CanChooseIdentityMode}" Margin="0,0,12,4"
+                                                                  ToolTip.Tip="GENERATED ALWAYS: an insert cannot choose its own number." />
+                                                        <CheckBox Content="Convert values with an explicit cast" IsChecked="{Binding ExplicitCast}"
+                                                                  IsVisible="{Binding CanCast}" Margin="0,0,12,4"
+                                                                  ToolTip.Tip="Allows more conversions, such as text to integer, but can shorten values without an error." />
+                                                        <Button Content="Move up" Command="{Binding MoveUpCommand}" IsVisible="{Binding IsNew}" Margin="0,0,0,4" />
+                                                    </WrapPanel>
                                                 </Grid>
-                                                <Button Grid.Column="8" Classes="action icon" HorizontalAlignment="Center"
-                                                        Command="{Binding RemoveCommand}" IsVisible="{Binding IsNew}"
-                                                        AutomationProperties.Name="Remove new column" ToolTip.Tip="Remove new column">
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </ScrollViewer>
+                        <Button Grid.Row="1" Content="+ Add column" Command="{Binding AddColumnCommand}" HorizontalAlignment="Left" />
+                    </Grid>
+                </TabItem>
+
+                <TabItem Header="Constraints">
+                    <Grid RowDefinitions="*,Auto" RowSpacing="8">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <ItemsControl ItemsSource="{Binding Constraints}" IsEnabled="{Binding CanInspect}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:DesignConstraintViewModel">
+                                        <Border Classes="row">
+                                            <Grid ColumnDefinitions="22,92,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="4">
+                                                <TextBlock Text="{Binding Marker}" VerticalAlignment="Center" FontWeight="Bold"
+                                                           ToolTip.Tip="+ new, ~ changed, − will be removed" />
+                                                <TextBlock Grid.Column="1" Text="{Binding KindText}" VerticalAlignment="Center" />
+                                                <TextBox Grid.Column="2" Text="{Binding Name, Mode=TwoWay}" Classes.removed="{Binding Removed}"
+                                                         IsReadOnly="{Binding !CanRename}" AutomationProperties.Name="Constraint name" />
+                                                <Button Grid.Column="3" Classes="action icon" Command="{Binding RemoveCommand}" Margin="4,0,0,0"
+                                                        AutomationProperties.Name="{Binding RemoveText}" ToolTip.Tip="{Binding RemoveText}">
                                                     <Path Classes="icon" Data="{StaticResource IconDelete}" />
                                                 </Button>
-                                                <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="7" Classes="caption" Margin="2,3,0,0"
-                                                           Text="{Binding Details}" TextWrapping="Wrap"
-                                                           IsVisible="{Binding Details, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                                <TextBlock Grid.Row="1" Grid.Column="2" Classes="caption" Text="{Binding Definition}" TextWrapping="Wrap"
+                                                           IsVisible="{Binding !IsNew}" />
+
+                                                <StackPanel Grid.Row="2" Grid.Column="2" Spacing="4" IsVisible="{Binding IsNew}">
+                                                    <ComboBox ItemsSource="{Binding Keys}" SelectedItem="{Binding Target, Mode=TwoWay}" HorizontalAlignment="Stretch"
+                                                              PlaceholderText="Refers to…" IsVisible="{Binding IsForeignKey}" AutomationProperties.Name="Referenced key" />
+                                                    <ItemsControl ItemsSource="{Binding Parts}">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate x:DataType="vm:DesignConstraintPart">
+                                                                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2">
+                                                                    <ComboBox ItemsSource="{Binding Columns}" SelectedItem="{Binding Column, Mode=TwoWay}" Width="180"
+                                                                              PlaceholderText="Column" AutomationProperties.Name="Constraint column">
+                                                                        <ComboBox.ItemTemplate>
+                                                                            <DataTemplate x:DataType="vm:DesignColumnViewModel">
+                                                                                <TextBlock Text="{Binding Name}" />
+                                                                            </DataTemplate>
+                                                                        </ComboBox.ItemTemplate>
+                                                                    </ComboBox>
+                                                                    <TextBlock Classes="caption" Text="{Binding Pair}" VerticalAlignment="Center"
+                                                                               IsVisible="{Binding Pair, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                                                    <ComboBox ItemsSource="{x:Static vm:DesignConstraintPart.Operators}" SelectedItem="{Binding Operator, Mode=TwoWay}"
+                                                                              Width="120" IsVisible="{Binding IsCondition}" AutomationProperties.Name="Comparison" />
+                                                                    <TextBox Text="{Binding Values, Mode=TwoWay}" Width="160" AcceptsReturn="True" MaxHeight="90"
+                                                                             PlaceholderText="{Binding ValueHint}" IsVisible="{Binding NeedsValue}"
+                                                                             AutomationProperties.Name="Compared values" />
+                                                                    <Button Content="↑" Command="{Binding MoveUpCommand}" ToolTip.Tip="Move up" IsVisible="{Binding CanMove}"
+                                                                            AutomationProperties.Name="Move up" />
+                                                                    <Button Classes="action icon" Command="{Binding RemoveCommand}" ToolTip.Tip="Remove from the constraint" IsVisible="{Binding CanRemove}"
+                                                                            AutomationProperties.Name="Remove from the constraint">
+                                                                        <Path Classes="icon" Data="{StaticResource IconClose}" />
+                                                                    </Button>
+                                                                </StackPanel>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                    <Button Content="{Binding AddPartText}" Command="{Binding AddPartCommand}" IsVisible="{Binding CanAddPart}" />
+                                                </StackPanel>
+
+                                                <WrapPanel Grid.Row="3" Grid.Column="2">
+                                                    <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,12,4" IsVisible="{Binding IsNewForeignKey}">
+                                                        <TextBlock Classes="caption" Text="On delete" />
+                                                        <ComboBox ItemsSource="{x:Static vm:DesignConstraintViewModel.Actions}" SelectedItem="{Binding OnDelete, Mode=TwoWay}"
+                                                                  Width="120" AutomationProperties.Name="On delete" />
+                                                    </StackPanel>
+                                                    <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,12,4" IsVisible="{Binding IsNewForeignKey}">
+                                                        <TextBlock Classes="caption" Text="On update" />
+                                                        <ComboBox ItemsSource="{x:Static vm:DesignConstraintViewModel.Actions}" SelectedItem="{Binding OnUpdate, Mode=TwoWay}"
+                                                                  Width="120" AutomationProperties.Name="On update" />
+                                                    </StackPanel>
+                                                    <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,12,4" IsVisible="{Binding IsForeignKey}">
+                                                        <TextBlock Classes="caption" Text="Checked" />
+                                                        <ComboBox ItemsSource="{x:Static vm:DesignConstraintViewModel.Timings}" SelectedItem="{Binding Timing, Mode=TwoWay}"
+                                                                  Width="250" IsEnabled="{Binding CanRename}" AutomationProperties.Name="When it is checked" />
+                                                    </StackPanel>
+                                                    <CheckBox Content="All columns or none" IsChecked="{Binding MatchFull}" IsVisible="{Binding IsNewForeignKey}"
+                                                              Margin="0,0,12,4" ToolTip.Tip="MATCH FULL: a key of several columns cannot be NULL in some of them only." />
+                                                    <CheckBox Content="One condition is enough" IsChecked="{Binding MatchAny}" IsVisible="{Binding IsNewCheck}" Margin="0,0,12,4" />
+                                                    <CheckBox Content="Check existing rows now" IsChecked="{Binding Validated}" IsVisible="{Binding CanSkipValidation}"
+                                                              Margin="0,0,12,4" ToolTip.Tip="Without it, only new and changed rows are checked until you validate the constraint." />
+                                                    <CheckBox Content="Validate: check existing rows" IsChecked="{Binding Validated}" IsVisible="{Binding CanValidate}"
+                                                              IsEnabled="{Binding CanRename}" Margin="0,0,12,4" />
+                                                </WrapPanel>
                                             </Grid>
                                         </Border>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                        </StackPanel>
-                    </ScrollViewer>
-                    <DockPanel Grid.Row="1">
-                        <Button DockPanel.Dock="Right" Classes="accent" Content="Review SQL" Command="{Binding ReviewCommand}"
-                                HotKey="{views:Shortcut Ctrl+S}" ToolTip.Tip="Preview changes without executing them (F5)" />
-                        <Button Content="+ Add column" Command="{Binding AddColumnCommand}" HorizontalAlignment="Left" />
-                    </DockPanel>
-                </Grid>
-            </TabItem>
-            <TabItem Header="Constraints and dependencies" IsVisible="{Binding !IsNew}">
-                <TextBox Text="{Binding Catalog, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap"
-                         FontFamily="Cascadia Code,Consolas,monospace" FontSize="13" />
-            </TabItem>
-        </TabControl>
+                        </ScrollViewer>
+                        <WrapPanel Grid.Row="1" Margin="0,0,112,0">
+                            <Button Content="+ Primary key" Command="{Binding AddConstraintCommand}" CommandParameter="{x:Static db:ConstraintKind.PrimaryKey}" Margin="0,0,6,0" />
+                            <Button Content="+ Unique" Command="{Binding AddConstraintCommand}" CommandParameter="{x:Static db:ConstraintKind.Unique}" Margin="0,0,6,0" />
+                            <Button Content="+ Foreign key" Command="{Binding AddConstraintCommand}" CommandParameter="{x:Static db:ConstraintKind.ForeignKey}" Margin="0,0,6,0" />
+                            <Button Content="+ Check" Command="{Binding AddConstraintCommand}" CommandParameter="{x:Static db:ConstraintKind.Check}" />
+                        </WrapPanel>
+                    </Grid>
+                </TabItem>
 
-        <Grid Grid.Row="3" RowDefinitions="Auto,Auto" RowSpacing="6" IsVisible="{Binding IsReviewing}">
-            <TextBox Text="{Binding Preview, Mode=OneWay}" FontFamily="Cascadia Code,Consolas,monospace" FontSize="13"
-                     IsReadOnly="True" TextWrapping="Wrap" MaxHeight="144" AutomationProperties.Name="SQL preview" />
+                <TabItem Header="Table">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,0,40">
+                        <Grid ColumnDefinitions="90,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="8" Margin="0,8" MaxWidth="560" HorizontalAlignment="Left">
+                            <TextBlock Text="Schema" VerticalAlignment="Center" />
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding Schemas}" SelectedItem="{Binding SchemaName, Mode=TwoWay}" Width="300"
+                                      HorizontalAlignment="Left" IsEnabled="{Binding CanChangeSchema}" AutomationProperties.Name="Schema" />
+                            <TextBlock Grid.Row="1" Text="Owner" VerticalAlignment="Center" />
+                            <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding Owners}" SelectedItem="{Binding OwnerName, Mode=TwoWay}" Width="300"
+                                      HorizontalAlignment="Left" IsEnabled="{Binding CanEdit}" AutomationProperties.Name="Owner" />
+                            <TextBlock Grid.Row="2" Text="Comment" Margin="0,6,0,0" />
+                            <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding TableComment, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap"
+                                     MinHeight="70" MaxHeight="160" IsReadOnly="{Binding !CanEdit}" AutomationProperties.Name="Table comment" />
+                            <Button Grid.Row="3" Grid.Column="1" Content="Drop table…" Command="{Binding DropCommand}" IsVisible="{Binding !IsNew}"
+                                    ToolTip.Tip="Shows what is lost and asks for the name of the table first." />
+                        </Grid>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Dependencies" IsVisible="{Binding !IsNew}">
+                    <TextBox Text="{Binding Catalog, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" AutomationProperties.Name="Dependencies" Margin="0,0,0,40"
+                             FontFamily="Cascadia Code,Consolas,monospace" FontSize="13" />
+                </TabItem>
+            </TabControl>
+            <Button Classes="accent" Content="Review SQL" Command="{Binding ReviewCommand}" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                    HotKey="{views:Shortcut Ctrl+S}" ToolTip.Tip="Preview changes without executing them (F5)" />
+        </Grid>
+
+        <!-- In place of the fields: what is on review cannot change while it is read. -->
+        <Grid Grid.Row="2" RowDefinitions="*,Auto" RowSpacing="8" IsVisible="{Binding IsReviewing}">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel Spacing="10">
+                    <TextBox Text="{Binding Preview, Mode=OneWay}" FontFamily="Cascadia Code,Consolas,monospace" FontSize="13"
+                             IsReadOnly="True" TextWrapping="Wrap" AutomationProperties.Name="SQL preview" />
+                    <StackPanel Spacing="4" IsVisible="{Binding Differences.Count}">
+                        <TextBlock Text="Changed in the database since this design was read" FontWeight="SemiBold" />
+                        <ItemsControl ItemsSource="{Binding Differences}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                    <SelectableTextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,1" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                    <ItemsControl ItemsSource="{Binding Warnings}" IsVisible="{Binding Warnings.Count}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,2" Foreground="{DynamicResource BeharWarningBrush}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <StackPanel Spacing="6" IsVisible="{Binding NeedsAcknowledgement}">
+                        <ItemsControl ItemsSource="{Binding Confirmations}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                    <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,2" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource BeharDangerBrush}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <CheckBox Name="AcknowledgeInput" Content="I understand what this does" IsChecked="{Binding Acknowledged}" IsEnabled="{Binding CanEdit}" />
+                    </StackPanel>
+                    <StackPanel Spacing="4" IsVisible="{Binding IsDropping}">
+                        <TextBlock Text="{Binding RequiredName, StringFormat='Type {0} to confirm'}" TextWrapping="Wrap" />
+                        <TextBox Text="{Binding TypedName, Mode=TwoWay}" MaxWidth="400" HorizontalAlignment="Left" MinWidth="300"
+                                 IsEnabled="{Binding CanEdit}" AutomationProperties.Name="Name of the table to drop" />
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
             <WrapPanel Grid.Row="1" HorizontalAlignment="Right">
                 <Button Content="Back" Command="{Binding BackCommand}" Margin="0,0,6,0" />
                 <Button Content="Open in query tab" Command="{Binding ExportCommand}" Margin="0,0,6,0" />
-                <Button Classes="accent" Content="Apply changes" Command="{Binding ApplyCommand}" />
+                <Button Classes="accent" Content="{Binding ApplyText}" Command="{Binding ApplyCommand}" />
             </WrapPanel>
         </Grid>
-        <TextBlock Grid.Row="4" Classes="caption" Text="{Binding StatusText}" TextWrapping="Wrap"
+        <TextBlock Grid.Row="3" Classes="caption" Text="{Binding StatusText}" TextWrapping="Wrap"
                    MaxLines="3" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding StatusText}" />
     </Grid>
 </UserControl>
