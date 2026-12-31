@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using BeharDB.App.Services;
 using BeharDB.Core;
@@ -36,6 +37,53 @@ public partial class MainViewModel : ViewModelBase
     }
 
     public ObservableCollection<TreeNodeViewModel> Connections { get; } = [];
+
+    /// <summary>How long the tree keeps a connection open when nothing uses it.</summary>
+    public static readonly TimeSpan IdleConnectionLimit = TimeSpan.FromMinutes(15);
+
+    /// <summary>How often the tree looks for connections it no longer uses.</summary>
+    public static readonly TimeSpan IdleSweepInterval = TimeSpan.FromMinutes(1);
+
+    /// <summary>Closes the connections the tree no longer uses, at each interval, until cancelled.</summary>
+    public async Task RunIdleSweepsAsync(CancellationToken ct)
+    {
+        try
+        {
+            using var timer = new PeriodicTimer(IdleSweepInterval);
+            while (await timer.WaitForNextTickAsync(ct))
+            {
+                await CloseIdleConnectionsAsync();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    /// <summary>
+    /// One sweep: closes each session of the tree that has gone unused for <see cref="IdleConnectionLimit"/>.
+    /// The tree stays as it is, and what needs a closed session opens it again. Query tabs keep their own.
+    /// </summary>
+    public async Task CloseIdleConnectionsAsync()
+    {
+        int sweepsAllowed = (int)(IdleConnectionLimit / IdleSweepInterval);
+        var closed = new List<string>();
+        foreach (var connection in Connections.OfType<ConnectionNodeViewModel>().ToList())
+        {
+            foreach (var node in new SessionNodeViewModel[] { connection }.Concat(connection.Databases.ToList()))
+            {
+                if (await node.CloseIfIdleAsync(sweepsAllowed))
+                {
+                    closed.Add(node.DisplayName);
+                }
+            }
+        }
+        if (closed.Count > 0)
+        {
+            string what = closed.Count == 1 ? $"the connection to {closed[0]}" : $"{closed.Count} connections";
+            StatusText = $"Closed {what}, unused for {IdleConnectionLimit.TotalMinutes:0} minutes. The tree connects again when needed.";
+        }
+    }
 
     /// <summary>New versions of BeharDB: the banner and the check in the status bar.</summary>
     public UpdateViewModel Update { get; }

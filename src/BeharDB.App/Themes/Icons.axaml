@@ -8,6 +8,8 @@
   <StreamGeometry x:Key="IconEdit">M2.5,13.5 L3.25,10.25 L10.75,2.75 A1.4,1.4 0 0 1 12.75,2.75 L13.25,3.25 A1.4,1.4 0 0 1 13.25,5.25 L5.75,12.75 Z M9.25,4.25 L11.75,6.75</StreamGeometry>
   <!-- Bin -->
   <StreamGeometry x:Key="IconDelete">M2.5,4.25 H13.5 M6,4.25 V2.25 H10 V4.25 M3.75,4.25 L4.5,13.75 H11.5 L12.25,4.25 M6.75,7 V11 M9.25,7 V11</StreamGeometry>
+  <!-- Plug: a saved connection in the tree -->
+  <StreamGeometry x:Key="IconConnection">M6,1.75 V4.5 M10,1.75 V4.5 M4,4.75 H12 V7.5 C12,9.6 10.2,11.25 8,11.25 C5.8,11.25 4,9.6 4,7.5 Z M8,11.25 V14.25</StreamGeometry>
   <!-- Plug with a stroke through it -->
   <StreamGeometry x:Key="IconDisconnect">M6,1.75 V4.5 M10,1.75 V4.5 M6.5,4.75 H12 V7.5 C12,8.4 11.7,9.2 11.2,9.8 M9.4,11 C9,11.2 8.5,11.25 8,11.25 C5.8,11.25 4,9.6 4,7.5 V5 M8,11.25 V14.25 M2,2 L14,14</StreamGeometry>
   <!-- Circular arrow -->
