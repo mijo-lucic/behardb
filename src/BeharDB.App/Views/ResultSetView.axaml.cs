@@ -4,13 +4,18 @@ using System.Globalization;
 using System.Linq;
 using System.Numerics;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Data;
 using Avalonia.Data.Converters;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using BeharDB.App.ViewModels;
 using BeharDB.Providers.Abstractions;
 
@@ -30,6 +35,7 @@ public partial class ResultSetView : UserControl
         Grid.BeginningEdit += OnBeginningEdit;
         Grid.PreparingCellForEdit += OnPreparingCellForEdit;
         Grid.CellEditEnding += OnCellEditEnding;
+        Grid.AddHandler(KeyDownEvent, OnGridKeyDown, RoutingStrategies.Tunnel);
         Grid.SelectionChanged += (_, _) => ReportSelection();
         Grid.CurrentCellChanged += (_, _) => ReportSelection();
     }
@@ -72,14 +78,17 @@ public partial class ResultSetView : UserControl
             var binding = new Binding($"[{i}]") { Converter = CellConverter.Instance };
             int index = i;
             var link = CreateLink(result, i);
-            // A text column cannot edit a value it reaches through an index, so editing needs a template. A link does too,
-            // and then the other columns follow, so that all cells look the same.
-            DataGridColumn gridColumn = result.Edits is null && !hasLinks
+            bool isBoolean = (result.Edits is not null || result.Links is not null) && column.ClrType == typeof(bool);
+            var action = CreateCellAction(result, column, index);
+            // Editing through a row index and showing controls beside a value both need a template.
+            DataGridColumn gridColumn = result.Edits is null && !hasLinks && !isBoolean && action is null
                 ? new DataGridTextColumn { Binding = binding }
                 : new DataGridTemplateColumn
                 {
-                    CellTemplate = new FuncDataTemplate<ResultRow>((_, _) => new TableCell(index, link)),
-                    CellEditingTemplate = new FuncDataTemplate<ResultRow>((_, _) => CreateTextBox()),
+                    CellTemplate = new FuncDataTemplate<ResultRow>((_, _) =>
+                        new TableCell(index, link, isBoolean ? CreateCheckBox(index, column.Name) : null, action)),
+                    IsReadOnly = isBoolean, // the checkbox edits directly, without opening a text editor
+                    CellEditingTemplate = isBoolean ? null : new FuncDataTemplate<ResultRow>((_, _) => CreateTextBox()),
                     ClipboardContentBinding = binding,
                 };
             gridColumn.Header = column.Name;
@@ -148,6 +157,186 @@ public partial class ResultSetView : UserControl
 
     // ---- editing ----
 
+    private void SelectCell(ResultRow row, int column)
+    {
+        FinishCellEdit();
+        Grid.SelectedItem = row;
+        Grid.CurrentColumn = Grid.Columns[column];
+        Grid.Focus();
+    }
+
+    private CheckBox CreateCheckBox(int column, string name)
+    {
+        var box = new CheckBox { Focusable = false };
+        AutomationProperties.SetName(box, name);
+        box.Click += (_, _) =>
+        {
+            if (box.DataContext is ResultRow row)
+            {
+                SelectCell(row, column);
+                ToggleBoolean(row, column);
+                box.IsChecked = TableCell.BooleanValue(row[column]); // also restore a refused edit
+            }
+        };
+        return box;
+    }
+
+    private void OnGridKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (IsEditingCell)
+        {
+            return;
+        }
+        if (e.Key == Key.Down && e.KeyModifiers == KeyModifiers.Alt && Grid.SelectedItem is ResultRow row
+            && Grid.CurrentColumn?.GetCellContent(row) is TableCell target)
+        {
+            e.Handled = target.OpenAction();
+        }
+        else if (e.Key == Key.Space && e.KeyModifiers == KeyModifiers.None
+            && _result is { IsEditable: true, CurrentCell: { } cell } && _result.Columns[cell.Column].ClrType == typeof(bool))
+        {
+            ToggleBoolean(cell.Row, cell.Column);
+            e.Handled = true;
+        }
+    }
+
+    private TableEdits? EditableCell(ResultRow row, int column)
+    {
+        if (_result is not { IsEditable: true, Edits: { } edits })
+        {
+            return null;
+        }
+        if (edits.WhyReadOnly(row, column) is { } reason)
+        {
+            _result.EditRefused?.Invoke(reason);
+            return null;
+        }
+        return edits;
+    }
+
+    private void ToggleBoolean(ResultRow row, int column) =>
+        EditableCell(row, column)?.SetBoolean(row, column, TableCell.BooleanValue(row[column]) != true);
+
+    private CellAction? CreateCellAction(ResultSetViewModel result, ColumnInfo column, int index)
+    {
+        // A table tab keeps its sort command even for read-only results from the SQL pane.
+        bool table = result.Edits is not null || result.Links is not null || result.SortCommand is not null;
+        if (table && JsonCell.IsJson(column))
+        {
+            return new CellAction("json", new ActionTip
+            {
+                Title = "Open JSON", Keys = "Alt+Down", Details = "View JSON or edit it when edit mode is on.",
+            }, (row, _) => ShowJson(row, index, column.Name));
+        }
+        if (result.Edits is null)
+        {
+            return null;
+        }
+        bool timestamp = TimestampValue.Supports(column);
+        bool date = column.ClrType == typeof(DateOnly)
+            || (column.ClrType == typeof(DateTime) && column.DataTypeName.Equals("date", StringComparison.OrdinalIgnoreCase));
+        if (!timestamp && !date)
+        {
+            return null;
+        }
+        var tip = new ActionTip
+        {
+            Title = timestamp ? "Choose a date and time" : "Choose a date",
+            Keys = "Alt+Down",
+            Details = "Open the calendar or double-click the cell to type a value.",
+        };
+        return new CellAction("calendar", tip, (row, anchor) => ShowCalendar(row, index, anchor, column));
+    }
+
+    private async void ShowJson(ResultRow row, int column, string name)
+    {
+        if (TopLevel.GetTopLevel(this) is not Window owner || _result is not { } result)
+        {
+            return;
+        }
+        SelectCell(row, column);
+        var edits = result.Edits;
+        bool editable = result.IsEditable && edits is not null && edits.WhyReadOnly(row, column) is null;
+        string? json = row[column] as string;
+        if (json is null && !editable)
+        {
+            return;
+        }
+        var viewer = new JsonViewer(name, json, editable);
+        if (await viewer.ShowDialog<string?>(owner) is { } text && editable
+            && _result == result && result.IsEditable && result.Edits == edits)
+        {
+            edits!.SetText(row, column, text);
+        }
+        Grid.Focus();
+    }
+
+    private void ShowCalendar(ResultRow row, int column, Control anchor, ColumnInfo info)
+    {
+        SelectCell(row, column);
+        if (EditableCell(row, column) is not { } edits)
+        {
+            return;
+        }
+
+        // The provider can represent infinity with the first or last .NET date.
+        var value = edits.GetEditText(row, column) is "infinity" or "-infinity" ? null : row[column];
+        if (TimestampValue.Supports(info))
+        {
+            if (TimestampValue.Read(info, value) is not { } timestamp)
+            {
+                _result?.EditRefused?.Invoke("The picker cannot read this timestamp. Double-click the cell to edit its text.");
+                return;
+            }
+            TimestampPicker.Show(anchor, timestamp, text =>
+            {
+                if (_result is { IsEditable: true } && _result.Edits == edits)
+                {
+                    edits.SetText(row, column, text);
+                }
+            });
+            return;
+        }
+
+        var calendar = new Avalonia.Controls.Calendar();
+        if (DateTime.TryParseExact(CellFormatter.Format(value), "yyyy-MM-dd", CultureInfo.InvariantCulture,
+            DateTimeStyles.None, out var date))
+        {
+            calendar.DisplayDate = date;
+            calendar.SelectedDate = date;
+        }
+        var flyout = new Flyout { Content = calendar };
+        void ChooseDay()
+        {
+            if (calendar.SelectedDate is { } day && _result is { IsEditable: true } && _result.Edits == edits)
+            {
+                edits.SetDate(row, column, DateOnly.FromDateTime(day));
+                flyout.Hide();
+                Grid.Focus();
+            }
+        }
+
+        // Arrow keys move the selection. Only clicking a day or pressing Enter commits it.
+        calendar.AddHandler(PointerReleasedEvent, (_, e) =>
+        {
+            if (e.InitialPressMouseButton == MouseButton.Left && e.Source is Visual visual
+                && visual.FindAncestorOfType<CalendarDayButton>(includeSelf: true) is not null)
+            {
+                ChooseDay();
+            }
+        }, handledEventsToo: true);
+        calendar.AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (e.Key == Key.Enter && calendar.DisplayMode == CalendarMode.Month)
+            {
+                ChooseDay();
+                e.Handled = true;
+            }
+        }, RoutingStrategies.Tunnel);
+        flyout.ShowAt(anchor);
+        calendar.Focus();
+    }
+
     /// <summary>An open cell editor. It remembers its row, because the grid may move on before it closes.</summary>
     private sealed record CellEditor(TableEdits Edits, ResultRow Row, int Column, TextBox TextBox)
     {
@@ -166,14 +355,9 @@ public partial class ResultSetView : UserControl
 
     private void OnBeginningEdit(object? sender, DataGridBeginningEditEventArgs e)
     {
-        if (_result?.Edits is not { } edits || e.Row.DataContext is not ResultRow row)
+        if (e.Row.DataContext is not ResultRow row || EditableCell(row, Grid.Columns.IndexOf(e.Column)) is null)
         {
             e.Cancel = true;
-        }
-        else if (edits.WhyReadOnly(row, Grid.Columns.IndexOf(e.Column)) is { } reason)
-        {
-            e.Cancel = true;
-            _result.EditRefused?.Invoke(reason);
         }
     }
 

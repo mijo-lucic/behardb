@@ -17,7 +17,7 @@ public partial class SqlPaneView : UserControl
     public SqlPaneView()
     {
         InitializeComponent();
-        SqlHighlighting.Install(Editor);
+        EditorHighlighting.Install(Editor, "sql");
 
         // The editor is not bindable: copy its text to the view model as it changes.
         Editor.TextChanged += (_, _) =>

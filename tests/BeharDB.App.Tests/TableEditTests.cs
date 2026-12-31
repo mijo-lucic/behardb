@@ -14,6 +14,7 @@ internal static class ItemsTable
     [
         new("id", "integer", typeof(int)), new("name", "text", typeof(string)), new("qty", "integer", typeof(int)),
         new("total", "integer", typeof(int)), new("photo", "bytea", typeof(byte[])),
+        new("active", "boolean", typeof(bool)), new("due", "date", typeof(DateOnly)),
     ];
 
     public static void AddTo(FakeDatabaseProvider provider)
@@ -26,6 +27,8 @@ internal static class ItemsTable
             new("qty", IsNullable: true, HasDefault: true, IsReadOnly: false),
             new("total", IsNullable: true, HasDefault: true, IsReadOnly: true),
             new("photo", IsNullable: true, HasDefault: false, IsReadOnly: false),
+            new("active", IsNullable: true, HasDefault: true, IsReadOnly: false),
+            new("due", IsNullable: true, HasDefault: true, IsReadOnly: false),
         ];
         provider.Execute = (_, _) => Page();
     }
@@ -33,7 +36,11 @@ internal static class ItemsTable
     public static IAsyncEnumerable<QueryEvent> Page() => new QueryEvent[]
     {
         new ResultSetStarted(Columns),
-        new RowBatch([[1, "one", 10, 20, new byte[] { 1 }], [2, null, 20, 40, null], [3, "three", null, null, null]]),
+        new RowBatch([
+            [1, "one", 10, 20, new byte[] { 1 }, false, new DateOnly(2026, 12, 28)],
+            [2, null, 20, 40, null, true, null],
+            [3, "three", null, null, null, null, new DateOnly(2028, 2, 29)],
+        ]),
         new StatementCompleted(0, TimeSpan.FromMilliseconds(3)),
     }.ToAsyncEnumerable();
 }

@@ -97,6 +97,7 @@ public static class CellFormatter
         byte[] bytes => bytes.Length <= 32
             ? "\\x" + Convert.ToHexString(bytes)
             : "\\x" + Convert.ToHexString(bytes, 0, 32) + $"… ({bytes.Length} bytes)",
+        DateOnly d => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
         // A point in time, not a local one: without the offset, typing it back could mean another moment.
         DateTime { Kind: DateTimeKind.Utc } d => d.ToString("yyyy-MM-dd HH:mm:ss.FFFFFF", CultureInfo.InvariantCulture) + "+00",
         DateTime d => d.ToString(d.TimeOfDay == TimeSpan.Zero ? "yyyy-MM-dd" : "yyyy-MM-dd HH:mm:ss.FFFFFF", CultureInfo.InvariantCulture),

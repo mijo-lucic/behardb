@@ -3,22 +3,59 @@
         xmlns:views="using:BeharDB.App.Views">
     <!-- Cells of a table. The Border is a tint behind the text; later styles win. -->
 
-    <Style Selector="views|TableCell > TextBlock">
+    <Style Selector="views|TableCell > TextBlock, views|TableCell > CheckBox">
         <Setter Property="Margin" Value="12,0" />
     </Style>
-    <!-- A foreign key column keeps room for its button in every row, so that numbers still line up. -->
-    <Style Selector="views|TableCell.link > TextBlock">
+    <Style Selector="views|TableCell > CheckBox">
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="Padding" Value="6,0,0,0" />
+    </Style>
+    <Style Selector="DataGrid[IsReadOnly=True] views|TableCell > CheckBox">
+        <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+    <!-- Keep room for each button so values line up even when a button is hidden. -->
+    <Style Selector="views|TableCell.link > TextBlock, views|TableCell.link > CheckBox, views|TableCell.action > TextBlock">
         <Setter Property="Margin" Value="12,0,28,0" />
+    </Style>
+    <Style Selector="views|TableCell.action.link > TextBlock">
+        <Setter Property="Margin" Value="12,0,50,0" />
+    </Style>
+    <Style Selector="views|TableCell.link > TextBlock, views|TableCell.action > TextBlock">
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
-    <Style Selector="views|TableCell > Button.link">
+    <Style Selector="views|TableCell.json > TextBlock">
+        <Setter Property="MaxLines" Value="1" />
+    </Style>
+    <Style Selector="views|TableCell > Button">
         <Setter Property="Margin" Value="0,0,5,0" />
+    </Style>
+    <Style Selector="views|TableCell.link > Button.calendar, views|TableCell.link > Button.json">
+        <Setter Property="Margin" Value="0,0,27,0" />
+    </Style>
+    <Style Selector="DataGrid[IsReadOnly=True] views|TableCell.null > Button.json, views|TableCell.deleted.null > Button.json">
+        <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="views|TableCell > Button.json > Path.icon">
+        <Setter Property="Data" Value="{StaticResource IconJson}" />
+    </Style>
+    <Style Selector="DataGrid[IsReadOnly=True] views|TableCell > Button.calendar, views|TableCell.deleted > Button.calendar">
+        <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="views|TableCell > Button.calendar > Path.icon">
+        <Setter Property="Data" Value="{StaticResource IconCalendar}" />
     </Style>
     <Style Selector="views|TableCell > Button.link > Path.icon">
         <Setter Property="Data" Value="{StaticResource IconFollowLink}" />
     </Style>
     <!-- Italic, so that NULL and DEFAULT cannot be taken for text. -->
     <Style Selector="views|TableCell.null > TextBlock">
+        <Setter Property="FontStyle" Value="Italic" />
+        <Setter Property="Opacity" Value="0.65" />
+    </Style>
+    <Style Selector="views|TableCell.null > CheckBox">
         <Setter Property="FontStyle" Value="Italic" />
         <Setter Property="Opacity" Value="0.65" />
     </Style>
@@ -39,7 +76,7 @@
         <Setter Property="Background" Value="{DynamicResource BeharSuccessBrush}" />
         <Setter Property="Opacity" Value="0.4" />
     </Style>
-    <Style Selector="views|TableCell.deleted > TextBlock">
+    <Style Selector="views|TableCell.deleted > TextBlock, views|TableCell.deleted > CheckBox">
         <Setter Property="Opacity" Value="0.65" />
     </Style>
     <Style Selector="views|TableCell.failed > Border">
