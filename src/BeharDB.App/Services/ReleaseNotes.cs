@@ -21,7 +21,7 @@ public static class ReleaseNotes
     /// <summary>The newest first.</summary>
     public static IReadOnlyList<ReleaseNote> All { get; } =
     [
-        new(null,
+        new("1.6.0",
         [
             "Design tables: right-click a schema to create one, or a table to change its columns, keys, checks, name, schema and owner. You review the SQL before anything happens.",
             "Drop a table from the tree. BeharDB shows what goes with it and what still needs it, and asks for its name first.",
