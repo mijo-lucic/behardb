@@ -112,7 +112,7 @@ public sealed partial class PostgreSqlDialect : ICompletionDialect
         string.Join(" and ", values.Select(v => $"{QuoteIdentifier(v.Column)} = {QuoteLiteral(v.Text)}"));
 
     /// <summary>With a backslash it becomes an E'' literal, which means the same whatever standard_conforming_strings is.</summary>
-    private static string QuoteLiteral(string text)
+    internal static string QuoteLiteral(string text)
     {
         string quoted = "'" + text.Replace("'", "''") + "'";
         return text.Contains('\\') ? "E" + quoted.Replace("\\", "\\\\") : quoted;
